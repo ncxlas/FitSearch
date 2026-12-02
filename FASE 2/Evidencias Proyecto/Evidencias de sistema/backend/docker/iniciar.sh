@@ -5,7 +5,7 @@ set -eu
 if [ "$(id -u)" -eq 0 ]; then
   carpeta="${VERIFICATION_STORAGE_DIR:-/app/backend/storage/verificaciones}"
   mkdir -p "$carpeta"
-  chown node:node "$carpeta"
+  chown -R node:node "$carpeta"
   exec gosu node sh docker/migrar.sh
 fi
 
