@@ -526,7 +526,9 @@ La versión de cierre reúne la portada actualizada, los tres espacios de FitSea
 
 La agenda distingue lugares de atención. Mis citas reúne los documentos por profesional y ofrece filtros plegables, igual que Reservas del profesional. Comidas compara los planes y admite guardar propuestas del asistente. Los asistentes de usuario, profesional y administración respetan los permisos de cada espacio. Los reportes de administración usan información agregada.
 
-La revisión del 03-12-2026 aprobó 976 pruebas de backend, 731 de frontend, 15 scripts contra MySQL y 15 recorridos de extremo a extremo en el navegador con los tres roles. También se verificó la compilación de producción. El esquema tiene 38 modelos Prisma y 50 migraciones.
+La revisión del 03-12-2026 aprobó 976 pruebas de backend, 731 de frontend, 15 scripts contra MySQL y 15 recorridos de extremo a extremo en el navegador con los tres roles. También se verificó la compilación de producción. En ese corte, el esquema tenía 38 modelos Prisma y 50 migraciones.
+
+El [PR #110](https://github.com/rodriacr/FitSearch/pull/110) añadió una migración de datos para corregir la asociación del Instagram de Power Fitness. El esquema conserva los 38 modelos y suma 51 migraciones.
 
 La [revisión de cierre y sus evidencias](FASE%202/Evidencias%20Proyecto/Evidencias%20de%20documentaci%C3%B3n/Plan%20de%20Pruebas/Cierre_Tecnico_FitSearch_2026-12-03.md) contiene los escenarios verificados, las capturas y los límites de la revisión de servicios externos.
 
