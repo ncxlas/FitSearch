@@ -4,9 +4,7 @@ Plataforma web responsiva que conecta a personas que buscan mejorar su salud, co
 
 Proyecto Capstone (PTY4614) — Duoc UC, Escuela de Informática y Telecomunicaciones, sección 003D, sede Melipilla.
 
-> **Estado (27-11-2026):** Fase 2. El Sprint 5 (02 al 22-11-2026) terminó su período; su cierre formal sigue sujeto a las condiciones de `Sprint 5/Cierre_Tecnico_Sprint5_2026-11-16.md` (aceptaciones del PO, horas y acuerdos de retrospectiva). Después se integraron en main el menú lateral contraído (SC-40, PR #81), los ajustes de navegación y perfil (PR #82), la navegación, el tema oscuro y la portada (PR #84) y las mejoras aprobadas por el PO el 24-11-2026 (PR #85 a #91): límite de intentos e integración continua (SC-41), descargar mis datos y eliminar la cuenta (SC-42), historial de peso (SC-43), plan de comidas y «Plan de macronutrientes» (SC-44), compartir el progreso con un profesional (SC-45) y planes enviados por el chat (SC-46). El 26-11-2026 se sumó la mejora del asistente de IA (SC-47): recomienda profesionales reales, «¿Cómo voy hoy?», valoración de respuestas, respuesta en vivo y uso del perfil solo con permiso. El 27-11-2026 se trabajaron, en la rama `feat/mejoras-feedback-usuario`, las doce mejoras del feedback de una usuaria (SC-49): buscador en toda la aplicación, accesos a las citas, confirmación de asistencia, comidas por unidad casera, varios lugares de atención, «Mis documentos», RUT único, cambio de cuenta y otras.
-
-Verificación con la rama de la SC-49: 828 pruebas backend, 641 frontend y los 14 scripts contra MySQL real aprobados (`test:mysql:feedback` es nuevo). Planilla: 303 casos (CP-001 a CP-303), 302 aprobados y CP-025 pendiente de acceso real con Google. Registro de Defectos: 59, con 56 corregidos, 2 cerrados y 1 abierto (56). DAS 1.43, Plan de Pruebas 1.0.4 y Manual Técnico General 1.2. Pendiente: aceptación del PO de SC-40 a SC-47 y SC-49, revisión de otro integrante (DoD-04) y actualización manual del Drive.
+> **Estado al 03-12-2026.** Cierre técnico completado y entrega de evidencias de la Fase 3 registrada en Drive y Trello. La versión final está en `main`. La [sección de cierre](#cierre-del-proyecto--03-12-2026) reúne los resultados de las pruebas, la presentación y las validaciones pendientes.
 
 ## Equipo
 
@@ -75,7 +73,7 @@ FitSearch/
 │           ├── shared/            # Reglas y catálogos comunes a frontend y backend (reglas.json)
 │           ├── .env.example       # Variables de docker-compose.yml (FS-HU-11)
 │           └── docker-compose.yml # mysql + backend + frontend (backend/Dockerfile, frontend/Dockerfile)
-├── FASE 3/                # Evidencias de la Fase 3: diarios 3.1 y presentación final (HTML y PDF)
+├── FASE 3/                # Evidencias de la Fase 3: diarios 3.1 y presentación final (PPTX, PDF y HTML)
 └── README.md
 ```
 
@@ -528,9 +526,15 @@ La versión de cierre reúne la portada actualizada, los tres espacios de FitSea
 
 La agenda distingue lugares de atención. Mis citas reúne los documentos por profesional y ofrece filtros plegables, igual que Reservas del profesional. Comidas compara los planes y admite guardar propuestas del asistente. Los asistentes de usuario, profesional y administración respetan los permisos de cada espacio. Los reportes de administración usan información agregada.
 
-La revisión del 03-12-2026 ejecutó 976 pruebas de backend, 731 de frontend y 15 scripts contra MySQL local, además de la compilación y recorridos de navegador de los tres roles. El esquema de esta versión tiene 38 modelos Prisma y 50 migraciones.
+La revisión del 03-12-2026 aprobó 976 pruebas de backend, 731 de frontend, 15 scripts contra MySQL y 15 recorridos de extremo a extremo en el navegador con los tres roles. También se verificó la compilación de producción. El esquema tiene 38 modelos Prisma y 50 migraciones.
 
 La [revisión de cierre y sus evidencias](FASE%202/Evidencias%20Proyecto/Evidencias%20de%20documentaci%C3%B3n/Plan%20de%20Pruebas/Cierre_Tecnico_FitSearch_2026-12-03.md) contiene los escenarios verificados, las capturas y los límites de la revisión de servicios externos.
+
+La versión de cierre y la actualización de la presentación se fusionaron en `main` con las comprobaciones de GitHub Actions aprobadas. [PR #106](https://github.com/rodriacr/FitSearch/pull/106) y [PR #107](https://github.com/rodriacr/FitSearch/pull/107).
+
+La Fase 3 reúne los tres diarios de reflexión y la presentación original de 13 diapositivas. [Presentación final en PowerPoint](FASE%203/Evidencias%20Grupales/Presentaci%C3%B3n%20Final%20del%20proyecto%20%28Espa%C3%B1ol%29.pptx).
+
+Quedan por incorporar la fotografía y los datos de la prueba con el usuario real en la diapositiva 8. El visto bueno final de SC-49 sigue en revisión del Product Owner.
 
 ## Pruebas
 
