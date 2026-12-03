@@ -51,7 +51,7 @@ function IndicadorRegistro() {
 }
 
 // "¿Cómo quieres usar FitSearch?" (DAS, D25): después de crear la cuenta, la persona elige una sola vez si es usuario
-// o profesional. Está fuera del asistente de perfil: el usuario sigue con sus datos y el profesional entra a su Inicio.
+// o profesional. Al confirmar su elección, entra a su Inicio.
 export default function ElegirPerfil() {
   const { sesion, aviso: avisoSesion, limpiarAviso, actualizarSesion, mostrarAviso, cerrarSesion } = useSesion();
   // Con otras cuentas iniciadas en el equipo, «Cerrar sesión» primero pregunta con cuál seguir (SC-49, 28-11-2026).
@@ -65,7 +65,7 @@ export default function ElegirPerfil() {
   const [enviando, setEnviando] = useState('');
   const [mensaje, setMensaje] = useState('');
 
-  // Solo se descarta el aviso que había al llegar: el de "¡Listo!" que se crea al elegir debe llegar a la próxima pantalla.
+  // Solo se descarta el aviso que había al llegar. La confirmación de registro se muestra en Inicio.
   useEffect(() => {
     if (aviso) limpiarAviso();
   }, [aviso, limpiarAviso]);
@@ -77,12 +77,9 @@ export default function ElegirPerfil() {
     setEnviando(rol);
     try {
       const { token, usuario } = await actualizarTipoCuenta({ rol });
-      if (rol === 'profesional') {
-        mostrarAviso({ tipo: 'exito', texto: '¡Listo! Tu cuenta profesional está creada. Completa tu ficha para aparecer en el buscador.' });
-      }
       actualizarSesion({ token, usuario });
-      // El usuario sigue con su asistente de perfil; el profesional queda listo y entra a su Inicio.
-      navegar(rol === 'profesional' ? inicioDe(usuario) : '/perfil', { replace: true });
+      mostrarAviso({ tipo: 'exito', origen: 'registro' });
+      navegar(inicioDe(usuario), { replace: true });
     } catch (error) {
       if (error.estado === 409) {
         // Otra pestaña pudo confirmar un rol distinto al del JWT guardado.

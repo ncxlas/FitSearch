@@ -45,25 +45,37 @@ describe('Elegir perfil', () => {
     expect(screen.queryByRole('navigation', { name: 'Menú principal' })).not.toBeInTheDocument();
   });
 
-  test('"Continuar como usuario" confirma el rol y sigue con el asistente de datos personales', async () => {
+  test('"Continuar como usuario" abre el Inicio con la confirmación de registro', async () => {
     const fetch = simular();
     renderizarApp('/elegir-perfil');
 
     await userEvent.click(screen.getByRole('button', { name: /Continuar como usuario/ }));
 
-    expect(await screen.findByRole('heading', { name: 'Datos personales' })).toBeInTheDocument();
+    const bienvenida = await screen.findByRole('dialog', { name: 'Bienvenido, Ana' });
+    expect(within(bienvenida).getByText('Tu cuenta está creada.')).toBeInTheDocument();
+    await userEvent.click(within(bienvenida).getByRole('button', { name: 'Continuar' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: /¿Cómo quieres cuidarte hoy\?/ })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Bienvenido, Ana' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Datos personales' })).not.toBeInTheDocument();
     expect(cuerpoDe(fetch)).toEqual({ rol: 'usuario' });
     expect(sesionGuardada()).toEqual({ token: 'token-usuario', usuario: { ...SESION.usuario, rolConfirmado: true } });
   });
 
-  test('"Continuar como profesional" lo deja listo y entra directo a su Inicio, sin datos de usuario', async () => {
+  test('"Continuar como profesional" abre su Inicio con la confirmación y la indicación sobre la ficha', async () => {
     const fetch = simular();
     renderizarApp('/elegir-perfil');
 
     await userEvent.click(screen.getByRole('button', { name: /Continuar como profesional/ }));
 
+    const bienvenida = await screen.findByRole('dialog', { name: 'Bienvenido, Ana' });
+    expect(within(bienvenida).getByText('Tu cuenta profesional está creada.')).toBeInTheDocument();
+    expect(within(bienvenida).getByText('Completa tu ficha para aparecer en el buscador.')).toBeInTheDocument();
+    await userEvent.click(within(bienvenida).getByRole('button', { name: 'Continuar' }));
+
     expect(await screen.findByRole('heading', { level: 1, name: '¡Hola, Ana!' })).toBeInTheDocument();
-    expect(screen.getByText(/¡Listo! Tu cuenta profesional está creada/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Bienvenido, Ana' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tu cuenta profesional está creada/)).not.toBeInTheDocument();
     expect(cuerpoDe(fetch)).toEqual({ rol: 'profesional' });
     expect(sesionGuardada()).toEqual({ token: 'token-profesional', usuario: PROFESIONAL_CONFIRMADO });
     expect(screen.queryByRole('heading', { name: 'Datos personales' })).not.toBeInTheDocument();

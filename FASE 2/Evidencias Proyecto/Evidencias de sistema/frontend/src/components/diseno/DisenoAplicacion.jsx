@@ -70,7 +70,7 @@ function ContenidoAplicacion({ espacio = 'usuario' }) {
   const [rutaActual, setRutaActual] = useState(pathname);
   if (rutaActual !== pathname) {
     // Al cambiar de pantalla se cierra el menú del celular y se descarta el aviso, salvo en una redirección
-    // automática (por ejemplo, del Inicio al asistente de perfil), para que el aviso alcance a verse.
+    // automática, para que el aviso alcance a verse.
     setRutaActual(pathname);
     setMenuAbierto(false);
     if (tipoNavegacion !== 'REPLACE') setAviso(null);
@@ -96,7 +96,8 @@ function ContenidoAplicacion({ espacio = 'usuario' }) {
     return () => window.removeEventListener('fitsearch:cerrar-sesion', pedir);
   }, []);
   const cerrarBienvenida = useCallback(() => setAviso(null), []);
-  const esBienvenida = aviso?.origen === 'ingreso' && ['usuario', 'profesional'].includes(sesion?.usuario.rol);
+  const esBienvenida = ['ingreso', 'registro'].includes(aviso?.origen)
+    && ['usuario', 'profesional'].includes(sesion?.usuario.rol);
 
   return (
     <div className={`app app--${espacio}${tema === 'oscuro' ? ' app--oscuro' : ''}${menuAbierto ? ' app--menu-abierto' : ''}`}>
@@ -114,7 +115,9 @@ function ContenidoAplicacion({ espacio = 'usuario' }) {
       </div>
       <BarraInferior espacio={espacio} />
       {espacio !== 'administrador' && <MensajesFlotantes />}
-      {esBienvenida && <Bienvenida usuario={sesion.usuario} onCerrar={cerrarBienvenida} />}
+      {esBienvenida && (
+        <Bienvenida usuario={sesion.usuario} registro={aviso.origen === 'registro'} onCerrar={cerrarBienvenida} />
+      )}
       {cambiandoCuenta && <CambiarCuenta onCerrar={() => setCambiandoCuenta(false)} />}
       {ventanaSalir}
     </div>

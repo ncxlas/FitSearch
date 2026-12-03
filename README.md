@@ -170,7 +170,7 @@ La aplicación queda en `http://localhost:5173`. Vite reenvía las llamadas a `/
 
 ### Navegación de la aplicación
 
-Sin sesión, la raíz (`/`) muestra la portada pública. Después de registrarse (con correo o con Google), la cuenta elige una sola vez cómo usar FitSearch en `/elegir-perfil`: como usuario sigue al asistente de perfil de 4 pasos (`/perfil`) y como profesional entra a su propio espacio (`/profesional/inicio`). Cambiar el tipo de cuenta después lo hace un administrador.
+Sin sesión, la raíz (`/`) muestra la portada pública. Después de registrarse con correo o con Google, la persona elige una sola vez su tipo de cuenta en `/elegir-perfil`. Al confirmar, se abre el Inicio correspondiente (`/inicio` para usuarios y `/profesional/inicio` para profesionales) con el modal de bienvenida. Si necesita cambiar el tipo de cuenta, debe solicitarlo a un administrador.
 
 En la portada pública, «Más herramientas para tu bienestar» es una cinta horizontal de movimiento continuo y vuelta sin corte: muestra una tarjeta en móvil, dos desde 40rem, tres desde 64rem y cuatro desde 90rem. Avanza a 45px/s en ventanas del carrusel menores de 900px y a 70px/s en las mayores. Se puede arrastrar o recorrer con las flechas y pausar/reanudar. Se detiene con el foco dentro de la cinta, fuera de pantalla y en pestañas ocultas; con movimiento reducido solo se recorre manualmente. Conserva las cinco herramientas y sus destinos. Las copias visuales completan el ciclo sin repetir opciones para lectores de pantalla ni para Tab, y sus enlaces activan la herramienta correspondiente.
 

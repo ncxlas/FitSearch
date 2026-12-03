@@ -5,7 +5,7 @@ import { iniciales, primerNombre } from '../services/formato.js';
 import Icono from './Icono.jsx';
 import './Bienvenida.css';
 
-export default function Bienvenida({ usuario, onCerrar }) {
+export default function Bienvenida({ usuario, registro = false, onCerrar }) {
   const capa = useRef(null);
   const continuar = useRef(null);
 
@@ -40,6 +40,11 @@ export default function Bienvenida({ usuario, onCerrar }) {
     };
   }, [onCerrar]);
 
+  const cuentaCreada = usuario.rol === 'profesional' ? 'Tu cuenta profesional está creada.' : 'Tu cuenta está creada.';
+  const nota = registro && usuario.rol === 'profesional'
+    ? 'Completa tu ficha para aparecer en el buscador.'
+    : 'Tu espacio de bienestar está listo.';
+
   return createPortal(
     <div ref={capa} className="bienvenida">
       <section className="bienvenida__tarjeta" role="dialog" aria-modal="true"
@@ -52,7 +57,7 @@ export default function Bienvenida({ usuario, onCerrar }) {
         </div>
         <div className="bienvenida__contenido">
           <h2 id="titulo-bienvenida">Bienvenido, {primerNombre(usuario.nombre)}</h2>
-          <p id="texto-bienvenida">Iniciaste sesión con esta cuenta:</p>
+          <p id="texto-bienvenida">{registro ? cuentaCreada : 'Iniciaste sesión con esta cuenta:'}</p>
           <div id="cuenta-bienvenida" className="bienvenida__cuenta">
             <span className="bienvenida__iniciales" aria-hidden="true">{iniciales(usuario.nombre)}</span>
             <div><strong>{usuario.nombre}</strong><span>{usuario.correo}</span></div>
@@ -60,7 +65,7 @@ export default function Bienvenida({ usuario, onCerrar }) {
           <button ref={continuar} type="button" className="boton boton--principal bienvenida__continuar" onClick={onCerrar}>
             Continuar
           </button>
-          <p className="bienvenida__nota">Tu espacio de bienestar está listo.</p>
+          <p className="bienvenida__nota">{nota}</p>
         </div>
       </section>
     </div>,
