@@ -536,7 +536,7 @@ La versión de cierre y la actualización de la presentación se fusionaron en `
 
 La Fase 3 reúne los tres diarios de reflexión y la presentación original de 13 diapositivas. [Presentación final en PowerPoint](FASE%203/Evidencias%20Grupales/Presentaci%C3%B3n%20Final%20del%20proyecto%20%28Espa%C3%B1ol%29.pptx).
 
-Quedan por incorporar la fotografía y los datos de la prueba con el usuario real en la diapositiva 8. El Product Owner dio el visto bueno final a [SC-49](https://trello.com/c/wHzMT2Hi).
+Queda por incorporar la fotografía de la validación en la diapositiva 8. El Product Owner dio el visto bueno final a [SC-49](https://trello.com/c/wHzMT2Hi).
 
 ## Pruebas
 
