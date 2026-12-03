@@ -173,7 +173,7 @@ test('agregar calcula y guarda el aporte con el nombre del catálogo; un aliment
   const { registro: guardado } = await servicio.agregar(1, { fecha: '2026-10-26', momento: 'almuerzo', alimentoId: 17, gramos: 150 }, AHORA);
   expect(modelo.crear).toHaveBeenCalledWith({
     usuarioId: 1, fecha: '2026-10-26', momento: 'almuerzo', alimentoId: 17, descripcionAlimento: 'Arroz blanco cocido', gramos: 150, origen: 'manual',
-    calorias: 195, proteinasG: 4.1, carbohidratosG: 42.3, grasasG: 0.5,
+    unidad: null, cantidad: null, calorias: 195, proteinasG: 4.1, carbohidratosG: 42.3, grasasG: 0.5,
   });
   expect(guardado).toMatchObject({ id: 50, nombre: 'Arroz blanco cocido', gramos: 150, calorias: 195 });
   await expect(servicio.agregar(1, { fecha: '2026-10-26', momento: 'almuerzo', alimentoId: 99, gramos: 10 }, AHORA)).rejects.toMatchObject({ estado: 404 });
@@ -187,11 +187,11 @@ test('cambiar los gramos recalcula con el catálogo, o escala lo guardado si el 
   modelo.obtenerAlimento.mockResolvedValueOnce(POLLO);
   modelo.actualizar.mockImplementation(async (id, datos) => registro({ ...datos, gramos: String(datos.gramos ?? 100) }));
   await servicio.actualizar(1, 7, { gramos: 200 });
-  expect(modelo.actualizar).toHaveBeenLastCalledWith(7, { gramos: 200, calorias: 330, proteinasG: 62, carbohidratosG: 0, grasasG: 7.2 });
+  expect(modelo.actualizar).toHaveBeenLastCalledWith(7, { gramos: 200, unidad: null, cantidad: null, calorias: 330, proteinasG: 62, carbohidratosG: 0, grasasG: 7.2 });
 
   modelo.obtener.mockResolvedValue(registro({ alimentoId: null }));
   await servicio.actualizar(1, 7, { gramos: 50, momento: 'cena' });
-  expect(modelo.actualizar).toHaveBeenLastCalledWith(7, { momento: 'cena', gramos: 50, calorias: 83, proteinasG: 15.5, carbohidratosG: 0, grasasG: 1.8 });
+  expect(modelo.actualizar).toHaveBeenLastCalledWith(7, { momento: 'cena', gramos: 50, unidad: null, cantidad: null, calorias: 83, proteinasG: 15.5, carbohidratosG: 0, grasasG: 1.8 });
 
   modelo.obtener.mockResolvedValue(null);
   await expect(servicio.actualizar(1, 99, { gramos: 10 })).rejects.toMatchObject({ estado: 404 });
@@ -199,8 +199,9 @@ test('cambiar los gramos recalcula con el catálogo, o escala lo guardado si el 
 
 test('busca alimentos por palabras sin las palabras vacías', async () => {
   modelo.buscarAlimentos.mockResolvedValue([POLLO]);
+  modelo.equivalencias.mockResolvedValue([]);
   expect(await servicio.buscarAlimentos('pechuga de pollo')).toEqual({
-    alimentos: [{ id: 1, nombre: 'Pechuga de pollo cocida', calorias: 165, proteinasG: 31, carbohidratosG: 0, grasasG: 3.6 }],
+    alimentos: [{ id: 1, nombre: 'Pechuga de pollo cocida', calorias: 165, proteinasG: 31, carbohidratosG: 0, grasasG: 3.6, medidas: {} }],
   });
   expect(modelo.buscarAlimentos).toHaveBeenCalledWith(['pechuga', 'pollo'], 12);
   expect(await servicio.buscarAlimentos('de la')).toEqual({ alimentos: [] });

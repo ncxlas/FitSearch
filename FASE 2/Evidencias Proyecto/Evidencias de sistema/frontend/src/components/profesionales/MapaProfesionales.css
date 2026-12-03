@@ -1,6 +1,6 @@
-/* Mapa junto a la lista de profesionales (SC-27). En celular va arriba de la lista con alto fijo; desde 75rem ocupa
+/* Mapa junto a la lista de profesionales (SC-27). En celular va arriba de la lista y llena lo que queda de pantalla; desde 64rem ocupa
    la columna derecha, fija al desplazarse, y el detalle del elegido queda debajo (Profesionales.css). */
-.mapa-profesionales { display: grid; gap: 0.5rem; min-height: 0; }
+.mapa-profesionales { position: relative; display: grid; gap: 0.5rem; min-height: 0; }
 .mapa-profesionales__mapa {
   width: 100%;
   height: 17rem;
@@ -39,6 +39,34 @@
 .marcador-mapa:focus-visible { outline: 3px solid rgb(244 123 32 / 70%); outline-offset: 2px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; }
 @media (prefers-reduced-motion: reduce) {
   .marcador-mapa svg { transition: none; }
+}
+
+/* Dónde estás (03-12-2026): el punto azul con borde blanco de «Cómo llegar» (ComoLlegar.css). Va sobre los alfileres
+   para que no lo tapen donde hay muchos juntos, pero deja pasar los clics: el alfiler de abajo se sigue eligiendo. */
+.marcador-origen--yo { z-index: 4; pointer-events: none; }
+/* «Ir a mi ubicación»: botón pequeño en la esquina del mapa, bajo los de zoom y del mismo tamaño. Con la ubicación ya en
+   el mapa, el ícono pasa al azul de la opción activa. */
+.mapa-profesionales .mapa-profesionales__esquina .mapa-profesionales__mi-ubicacion {
+  display: grid; place-items: center; color: var(--color-primario-oscuro);
+}
+.mapa-profesionales .mapa-profesionales__esquina .mapa-profesionales__mi-ubicacion--activa { color: #1a73e8; }
+.mapa-profesionales__mi-ubicacion--activa .icono { stroke-width: 2.6; }
+.mapa-profesionales .mapa-profesionales__esquina .mapa-profesionales__mi-ubicacion:disabled { cursor: progress; }
+.mapa-profesionales__mi-ubicacion[aria-busy="true"] .icono { animation: mi-ubicacion-buscando 1.2s ease-in-out infinite; }
+/* Si no se pudo obtener la ubicación, el aviso va arriba a la izquierda del mapa, sin tapar los botones de la esquina. */
+.mapa-profesionales__aviso-ubicacion {
+  position: absolute; top: 0.6rem; left: 0.6rem; right: calc(29px + 1.4rem); z-index: 3;
+  display: flex; align-items: flex-start; gap: 0.25rem; padding: 0.55rem 0.3rem 0.55rem 0.8rem;
+  font-size: 0.82rem; line-height: 1.4; color: var(--color-texto);
+  background: var(--color-superficie); border: 1px solid var(--color-borde); border-radius: 12px; box-shadow: var(--sombra-tarjeta);
+}
+.mapa-profesionales__aviso-ubicacion p { flex: 1; margin: 0; }
+.mapa-profesionales__aviso-ubicacion .boton-icono { flex: none; margin-top: -0.3rem; }
+@keyframes mi-ubicacion-buscando {
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mapa-profesionales__mi-ubicacion[aria-busy="true"] .icono { animation: none; }
 }
 
 /* Detalle del profesional elegido, bajo el mapa. Aparece con un leve ascenso de 180 ms (sin él si se pidió reducir
@@ -103,3 +131,14 @@
   -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical;
 }
 .detalle-mapa__acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* SC-49 (feedback de usuaria): con varios lugares, cada uno tiene su botón «Ver horas en…» y su «Cómo llegar». */
+.detalle-mapa__lugares { display: grid; gap: 0.5rem; margin: 0.75rem 0 0; padding: 0; list-style: none; }
+.detalle-mapa__lugar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; padding: 0.65rem 0.75rem;
+  border: 1px solid var(--color-borde); border-radius: 12px;
+}
+.detalle-mapa__lugar-datos { display: grid; min-width: 0; gap: 0.1rem; font-size: 0.85rem; }
+.detalle-mapa__lugar-datos span { color: var(--color-texto-secundario); overflow-wrap: anywhere; }
+.detalle-mapa__lugar-datos small { color: var(--color-texto-secundario); }
+.detalle-mapa__lugar-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }

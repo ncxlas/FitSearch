@@ -649,4 +649,69 @@ describe('Plan de macronutrientes', () => {
     await usuario.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByRole('heading', { name: 'Tu plan de macronutrientes' })).toBeInTheDocument();
   });
+
+  // Pedido del 03-12-2026: la comparación con el plan de comidas en uso y la marca de los planes que encajan.
+  describe('frente al plan de comidas en uso', () => {
+    const DEFINICION = { id: 6, nombre: 'Definición', porcentajes: porcentajes(40, 30, 30), proteinasG: 253, carbohidratosG: 190, grasasG: 84, enUso: true };
+    // Planes de comidas de un día: «Base» reparte 15 %, 56 % y 29 %; «Proteico», 43 %, 28 % y 29 %.
+    const planComidas = (nombre, proteinasG, carbohidratosG, grasasG) => ({
+      id: 9, nombre, tipo: 'dia', enUso: true, origen: 'propio', nota: null, profesional: null, caloriasPromedio: 1500,
+      dias: [{ dia: 0, nombre: 'Todos los días', momentos: [], totales: { calorias: 1500, proteinasG, carbohidratosG, grasasG } }],
+    });
+    async function abrirConComidas(usuario, comidas, inicial, alCambiar = () => [200, inicial]) {
+      const fetch = simular({
+        '/api/comidas/plan': (url, { method, body }) => (method && method !== 'GET' ? alCambiar(url, method, body ? JSON.parse(body) : null) : [200, inicial]),
+        '/api/comidas/planes-comida': { planes: [comidas], max: 10, hoy: HOY, diaDeHoy: 1 },
+      });
+      renderizarApp('/comidas');
+      await usuario.click(within(await screen.findByRole('group', { name: 'Secciones de Comidas' })).getByRole('button', { name: 'Plan de macronutrientes' }));
+      return { fetch, tarjeta: (await screen.findByRole('heading', { name: '¿Encaja con tu plan de comidas?' })).closest('section') };
+    }
+
+    test('explica en qué no coincide, da dos caminos y cambia al plan de macros que encaja', async () => {
+      const usuario = userEvent.setup();
+      const conDefinicion = respuestaPlan({ tipo: 'personalizado', desde: HOY, personalizadoId: 6, nombre: 'Definición', propios: porcentajes(40, 30, 30), lista: [DEFINICION] });
+      const conMeta = respuestaPlan({ lista: [{ ...DEFINICION, enUso: false }] });
+      const { fetch, tarjeta } = await abrirConComidas(usuario, planComidas('Base', 60, 220, 50), conDefinicion, () => [200, conMeta]);
+
+      expect(within(tarjeta).getByText('No coincide')).toBeInTheDocument();
+      expect(within(tarjeta).getByRole('list', { name: 'Reparto de tu plan de comidas' })).toHaveTextContent('Carbohidratos 56 %');
+      expect(within(tarjeta).getByRole('list', { name: 'Reparto de tu plan de macronutrientes' })).toHaveTextContent('Carbohidratos 30 %');
+      expect(tarjeta).toHaveTextContent('Tu plan de comidas tiene más carbohidratos y menos proteína de lo que pide tu plan de macronutrientes.');
+      expect(tarjeta).toHaveTextContent('Cambiar el plan de macros: el plan según tu meta encaja con «Base».');
+      expect(tarjeta).toHaveTextContent('Ajustar el plan de comidas: baja las porciones de pan, arroz, pasta o papas.');
+      // «Definición» (en uso) no encaja: la lista no lo marca.
+      expect(within(tarjetaPlan()).queryByText(/con «Base»/)).not.toBeInTheDocument();
+
+      await usuario.click(within(tarjeta).getByRole('button', { name: 'Usar el plan de mi meta' }));
+      await waitFor(() => expect(cuerpo(llamada(fetch, 'PUT', '/api/comidas/plan'))).toEqual({ tipo: 'meta' }));
+      expect(await within(tarjeta).findByText('Compatible')).toBeInTheDocument();
+      expect(tarjeta).toHaveTextContent('Encajan. Si comes lo de «Base», cumples el reparto de tu plan de macronutrientes.');
+      await usuario.click(screen.getByRole('button', { name: 'Según tu meta' }));
+      expect(within(tarjetaPlan()).getByText(/Compatible con «Base»/)).toBeInTheDocument();
+      expect(tarjetaPlan()).toHaveTextContent('Alto en carbohidratos');
+    });
+
+    test('si ningún plan de macros encaja, abre el editor con el reparto del plan de comidas', async () => {
+      const usuario = userEvent.setup();
+      const { tarjeta } = await abrirConComidas(usuario, planComidas('Proteico', 150, 100, 44.4), respuestaPlan());
+
+      expect(tarjeta).toHaveTextContent('Alto en proteína');
+      expect(tarjeta).toHaveTextContent('Bajo en carbohidratos');
+      expect(tarjeta).toHaveTextContent('ninguno de tus planes encaja; crea uno con el reparto de «Proteico».');
+      await usuario.click(within(tarjeta).getByRole('button', { name: 'Crear plan con este reparto' }));
+
+      expect(screen.getByRole('heading', { name: 'Nuevo plan personalizado' })).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: /Nombre/ })).toHaveValue('Para Proteico');
+      expect(screen.getByRole('spinbutton', { name: 'Proteínas' })).toHaveValue(43);
+      expect(screen.getByRole('spinbutton', { name: 'Carbohidratos' })).toHaveValue(28);
+      expect(screen.getByRole('spinbutton', { name: 'Grasas' })).toHaveValue(29);
+    });
+
+    test('sin un plan de comidas en uso no se muestra la comparación', async () => {
+      const usuario = userEvent.setup();
+      await abrirPlan(usuario);
+      expect(screen.queryByRole('heading', { name: '¿Encaja con tu plan de comidas?' })).not.toBeInTheDocument();
+    });
+  });
 });

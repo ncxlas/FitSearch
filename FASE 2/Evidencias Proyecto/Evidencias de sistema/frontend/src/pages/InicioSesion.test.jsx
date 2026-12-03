@@ -109,14 +109,15 @@ describe('Inicio de sesión (FS-HU-01)', () => {
     expect(parametrosDe(llamadasA(fetch, '/api/profesionales?').at(-1)[0])).toMatchObject({ q: 'nutri', modalidad: 'online' });
   });
 
-  test('si aún no elige cómo usar FitSearch, va a "Elegir perfil" sin perder el aviso de sesión', async () => {
+  test('si aún no elige cómo usar FitSearch, va a "Elegir perfil" sin el aviso verde de sesión', async () => {
     simularApi({ ...API_CON_SESION, '/api/auth/login': SESION_NUEVA, '/api/perfil': respuestaPerfil({ tipoCuenta: false }) });
     renderizarApp('/iniciar-sesion');
 
     await ingresar();
 
     expect(await screen.findByRole('heading', { name: '¿Cómo quieres usar FitSearch?' })).toBeInTheDocument();
-    expect(screen.getByText('Sesión iniciada como Ana Pérez.')).toBeInTheDocument();
+    // Sin el aviso verde en «Elegir perfil» (03-12-2026): el indicador de pasos ya marca «Tu cuenta» como lista.
+    expect(screen.queryByText('Sesión iniciada como Ana Pérez.')).not.toBeInTheDocument();
   });
 
   test('una cuenta profesional entra a su propio Inicio (DAS, D25)', async () => {

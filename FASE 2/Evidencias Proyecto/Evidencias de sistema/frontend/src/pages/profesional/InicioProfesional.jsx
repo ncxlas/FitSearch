@@ -12,6 +12,7 @@ import { primerNombre } from '../../services/formato.js';
 import { obtenerMiFicha } from '../../services/profesional.service.js';
 import { diaYMes, obtenerReportes } from '../../services/actividadProfesional.service.js';
 import { solicitar } from '../../services/api.js';
+import { lugaresParaClima } from '../../services/clima.service.js';
 import './InicioProfesional.css';
 
 const Proximamente = () => <span className="etiqueta-proximamente">Próximamente</span>;
@@ -72,8 +73,10 @@ export default function InicioProfesional() {
   }, []);
   useEffect(() => {
     let activo = true;
-    const fuentes = [obtenerMiFicha(), obtenerReportes(4), solicitar('/perfil/cuenta'), solicitar('/disponibilidades'), solicitar('/reservas')];
-    Promise.allSettled(fuentes).then(([ficha, reporte, cuenta, horarios, reservas]) => {
+    // Los otros lugares de atención (SC-49) solo sirven para elegir el clima: si fallan, no se avisa.
+    const fuentes = [obtenerMiFicha(), obtenerReportes(4), solicitar('/perfil/cuenta'), solicitar('/disponibilidades'), solicitar('/reservas'),
+      solicitar('/profesionales/mi-ficha/lugares')];
+    Promise.allSettled(fuentes).then(([ficha, reporte, cuenta, horarios, reservas, lugares]) => {
       if (!activo) return;
       const errores = [];
       const leer = (resultado, etiqueta) => {
@@ -89,7 +92,8 @@ export default function InicioProfesional() {
       setEstado({ intento, semana, ficha: propia?.ficha, fichaComprobada: Boolean(propia),
         reservas: citas?.reservas ?? null, cuenta: personal?.cuenta,
         tieneHorarios: propia && !propia.ficha ? false : disponibilidad ? disponibilidad.horarios.length > 0 : null,
-        resumen: estadisticas?.resumenSemanal ?? null, errores });
+        resumen: estadisticas?.resumenSemanal ?? null, errores,
+        lugaresClima: lugaresParaClima(propia?.ficha, lugares.status === 'fulfilled' ? lugares.value.lugares : []) });
     });
     return () => { activo = false; };
   }, [intento, semana]);
@@ -122,18 +126,19 @@ export default function InicioProfesional() {
         <h1 id="titulo-inicio-prof">¡Hola, {primerNombre(sesion.usuario.nombre)}!</h1>
         <p>Tu agenda, tus clientes y lo que necesita tu atención hoy.</p>
       </div>
-      <ClimaActual />
+      {/* Revisión del 28-11-2026 (D57): parte en su lugar de atención; la ubicación actual queda como opción. */}
+      <ClimaActual usuarioId={sesion.usuario.id} lugares={estado.intento === -1 ? null : estado.lugaresClima ?? []} />
     </section>
 
     <section className="panel-tarjeta inicio-prof__resumen" aria-labelledby="titulo-resumen-semanal">
-      <div className="dia-prof__cabecera"><h2 id="titulo-resumen-semanal" className="panel-tarjeta__titulo"><Icono nombre="grafico" tamano={20} /> Resumen semanal</h2><Link className="enlace-panel" to={SECCIONES.reportes.ruta}>Ver reportes <Icono nombre="flecha" tamano={16} /></Link></div>
+      <div className="dia-prof__cabecera"><h2 id="titulo-resumen-semanal" className="panel-tarjeta__titulo"><Icono nombre="grafico" tamano={20} /> Resumen semanal</h2><Link className="enlace-panel" to={SECCIONES.reportes.ruta}>Ver reportes</Link></div>
       <ul className="resumen-semanal">{RESUMEN.map(({ clave, nombre }) => <li key={clave}><span>{nombre}</span>{resumen ? <strong>{resumen[clave]}</strong> : <strong aria-label={cargando ? 'Cargando' : 'Sin datos todavía'}>—</strong>}</li>)}</ul>
       <p className="texto-secundario resumen-semanal__nota">{resumen && `Semana del ${diaYMes(resumen.inicio)} al ${diaYMes(resumen.fin)}. `}Los clientes se cuentan desde tu primera reserva.</p>
     </section>
 
     <div className="inicio-prof__actividad">
       <section className="panel-tarjeta dia-prof" aria-labelledby="titulo-dia-prof">
-        <div className="dia-prof__cabecera"><div><h2 id="titulo-dia-prof" className="panel-tarjeta__titulo"><span className="panel-tarjeta__icono"><Icono nombre="calendario" tamano={20} /></span> Atenciones de hoy</h2></div><Link to={SECCIONES.agenda.ruta} className="enlace-panel">Ver agenda <Icono nombre="flecha" tamano={16} /></Link></div>
+        <div className="dia-prof__cabecera"><div><h2 id="titulo-dia-prof" className="panel-tarjeta__titulo"><span className="panel-tarjeta__icono"><Icono nombre="calendario" tamano={20} /></span> Atenciones de hoy</h2></div><Link to={SECCIONES.agenda.ruta} className="enlace-panel">Ver agenda</Link></div>
         <p className="texto-secundario dia-prof__zona">Horarios en hora de Chile (Santiago).</p>
         {cargando && <p role="status">Cargando tus reservas…</p>}
         {!cargando && !delDia && (
@@ -162,7 +167,7 @@ export default function InicioProfesional() {
                 <div className="tarea__texto">
                   <strong>{titulo}</strong>
                   <span>{detalle}</span>
-                  <Link to={a} className="tarea__accion">{accion} <Icono nombre="flecha" tamano={16} /></Link>
+                  <Link to={a} className="tarea__accion">{accion}</Link>
                 </div>
               </li>
             ))}</ul> : estado.errores.length === 0 && <p className="inicio-prof__al-dia"><Icono nombre="check" tamano={18} /> Estás al día: no tienes tareas pendientes.</p>}

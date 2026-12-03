@@ -52,7 +52,9 @@ describe('con proveedor configurado', () => {
     const cuerpo = JSON.parse(opciones.body);
     expect(cuerpo.model).toBe(ia.modelo);
     expect(cuerpo.messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
-    expect(cuerpo.messages[0].content).toBe(proveedor.instrucciones(CATALOGO));
+    // Revisión del PO del 02-12-2026: a las instrucciones se suma cómo llevar a una sección (función ir_a).
+    expect(cuerpo.messages[0].content).toBe(proveedor.instruccionesDe('usuario', CATALOGO, null));
+    expect(cuerpo.messages[0].content.startsWith(proveedor.instrucciones(CATALOGO))).toBe(true);
     expect(cuerpo.messages[3].content).toBe('¿Qué tomo al entrenar?');
   });
 
@@ -78,16 +80,18 @@ describe('con proveedor configurado', () => {
     expect(contenido.length).toBeGreaterThan(0);
   });
 
-  test('si la respuesta solo trae la marca, responde 503', async () => {
+  // Revisión del PO del 01-12-2026: una respuesta vacía o que solo trae la marca ya no es un error: invita a seguir.
+  test('si la respuesta solo trae la marca o viene vacía, invita a seguir en vez de mostrar un error', async () => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(conTexto('ESPECIALIDAD: Nutrición'));
-    await expect(proveedor.responder([{ remitente: 'usuario', contenido: 'Hola' }])).rejects.toMatchObject({ estado: 503 });
+    expect((await proveedor.responder([{ remitente: 'usuario', contenido: 'Hola' }])).contenido).toMatch(/^No alcancé a entender bien tu mensaje/);
+    globalThis.fetch.mockResolvedValue(respuestaJson(200, { choices: [] }));
+    expect((await proveedor.responder([{ remitente: 'usuario', contenido: 'Hola' }])).contenido).toMatch(/^No alcancé a entender bien tu mensaje/);
   });
 
   test.each([
     ['muchas consultas (429)', () => Promise.resolve(respuestaJson(429, {})), /muchas consultas/],
     ['error del proveedor (500)', () => Promise.resolve(respuestaJson(500, {})), /no está disponible/],
     ['sin conexión o plazo vencido', () => Promise.reject(new Error('timeout')), /no está disponible/],
-    ['respuesta sin texto', () => Promise.resolve(respuestaJson(200, { choices: [] })), /no está disponible/],
   ])('%s: responde 503 con un mensaje claro', async (_, falla, mensaje) => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     jest.spyOn(globalThis, 'fetch').mockImplementation(falla);
@@ -119,9 +123,9 @@ describe('agregar alimentos (FS-HU-09)', () => {
     fetch.mockResolvedValueOnce(conLlamada(JSON.stringify({ alimentos: [{ nombre: 'arroz', gramos: 150 }], momento: 'brunch' })));
     expect((await proveedor.responder([{ remitente: 'usuario', contenido: 'agrega arroz' }])).pedido.momento).toBeNull();
     fetch.mockResolvedValueOnce(conLlamada('{no es json', '¿Cuántos gramos de arroz comiste?'));
-    expect(await proveedor.responder([{ remitente: 'usuario', contenido: 'agrega arroz' }])).toEqual({ contenido: '¿Cuántos gramos de arroz comiste?', especialidad: null });
+    expect(await proveedor.responder([{ remitente: 'usuario', contenido: 'agrega arroz' }])).toEqual({ contenido: '¿Cuántos gramos de arroz comiste?', especialidad: null, gimnasios: false });
     fetch.mockResolvedValueOnce(conLlamada(JSON.stringify({ alimentos: [] })));
-    await expect(proveedor.responder([{ remitente: 'usuario', contenido: 'agrega' }])).rejects.toMatchObject({ estado: 503 });
+    expect((await proveedor.responder([{ remitente: 'usuario', contenido: 'agrega' }])).contenido).toMatch(/^No alcancé a entender/);
   });
 
   test('en modo de prueba reconoce «N g de alimento» y el momento del día', async () => {
@@ -193,6 +197,92 @@ describe('recomendación de profesionales reales (SC-47)', () => {
   });
 });
 
+// Revisión del PO del 01-12-2026: el asistente recomienda gimnasios reales igual que profesionales.
+describe('recomendación de gimnasios reales', () => {
+  test('las instrucciones piden marcar la línea GIMNASIOS y prohíben inventar gimnasios', () => {
+    const texto = proveedor.instrucciones(CATALOGO);
+    expect(texto).toContain('GIMNASIOS: sí');
+    expect(texto).toMatch(/Nunca inventes ni nombres gimnasios/);
+    expect(texto).toMatch(/usa la función buscar_gimnasios/);
+    expect(texto).toMatch(/Solo di que abajo hay gimnasios si agregaste esa línea/);
+    // Fuera de tema: no responde el tema y lleva la conversación a lo suyo, sin errores.
+    expect(texto).toMatch(/no la respondas ni des datos de ese tema/);
+    expect(texto).toMatch(/Nunca respondas con un error ni dejes la respuesta vacía/);
+  });
+
+  test('reconoce la marca aunque venga con un espacio no separable, y si el texto anuncia gimnasios abajo, los muestra', async () => {
+    ia.apiKey = 'clave-de-prueba';
+    jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(conTexto('Elige el que te quede cerca.\u00a0GIMNASIOS:\u00a0sí'));
+    expect(await proveedor.responder([{ remitente: 'usuario', contenido: 'Hola' }], CATALOGO))
+      .toEqual({ contenido: 'Elige el que te quede cerca.', especialidad: null, gimnasios: true });
+    globalThis.fetch.mockResolvedValueOnce(conTexto('Lleva agua y una toalla. Abajo tienes opciones de gimnasios cercanos.'));
+    expect((await proveedor.responder([{ remitente: 'usuario', contenido: 'Hola' }], CATALOGO)).gimnasios).toBe(true);
+  });
+
+  test('las preguntas por gimnasios concretos piden la búsqueda en los gimnasios reales (buscar_gimnasios)', async () => {
+    ia.apiKey = 'clave-de-prueba';
+    const conBusqueda = (argumentos) => respuestaJson(200, { choices: [{ message: { role: 'assistant', content: null,
+      tool_calls: [{ type: 'function', function: { name: 'buscar_gimnasios', arguments: argumentos } }] } }] });
+    jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(conBusqueda(JSON.stringify({ comuna: 'San Antonio', dia: 'dom' })));
+    expect(await proveedor.responder([{ remitente: 'usuario', contenido: '¿Qué gimnasio abre los domingos en San Antonio?' }], CATALOGO))
+      .toEqual({ busquedaGimnasios: { comuna: 'San Antonio', tipo: null, dia: 'dom' } });
+    // Un día que no existe se ignora y argumentos mal formados buscan todos.
+    globalThis.fetch.mockResolvedValueOnce(conBusqueda(JSON.stringify({ tipo: ' boxeo ', dia: 'feriado' })));
+    expect(await proveedor.responder([{ remitente: 'usuario', contenido: 'boxeo' }], CATALOGO)).toEqual({ busquedaGimnasios: { comuna: null, tipo: 'boxeo', dia: null } });
+    globalThis.fetch.mockResolvedValueOnce(conBusqueda('{no es json'));
+    expect(await proveedor.responder([{ remitente: 'usuario', contenido: 'gimnasios' }], CATALOGO)).toEqual({ busquedaGimnasios: { comuna: null, tipo: null, dia: null } });
+  });
+});
+
+// Revisión del PO del 01-12-2026: el «error» que veían las personas era el límite por minuto del proveedor (429).
+describe('límite del proveedor y modelo de respaldo', () => {
+  const conLimite = () => ({ ok: false, status: 429, headers: new Headers({ 'retry-after': '2' }), json: async () => ({}) });
+  const modelos = (fetch) => fetch.mock.calls.map(([, opciones]) => JSON.parse(opciones.body).model);
+
+  test('ante un 429 espera lo que pide el proveedor y reintenta con el mismo modelo', async () => {
+    ia.apiKey = 'clave-de-prueba';
+    const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(conLimite()).mockResolvedValueOnce(conTexto('Hola, ¿en qué te ayudo?'));
+    expect((await proveedor.responder([{ remitente: 'usuario', contenido: 'Hola' }], CATALOGO)).contenido).toBe('Hola, ¿en qué te ayudo?');
+    expect(modelos(fetch)).toEqual([ia.modelo, ia.modelo]);
+  });
+
+  test('si sigue sin cupo responde el modelo de respaldo, y solo si todos fallan avisa', async () => {
+    ia.apiKey = 'clave-de-prueba';
+    const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(conLimite()).mockResolvedValueOnce(conLimite())
+      .mockResolvedValueOnce(conTexto('Respuesta del respaldo'));
+    expect((await proveedor.responder([{ remitente: 'usuario', contenido: 'Hola' }], CATALOGO)).contenido).toBe('Respuesta del respaldo');
+    expect(modelos(fetch)).toEqual([ia.modelo, ia.modelo, ia.modeloRespaldo]);
+    fetch.mockReset().mockResolvedValue(conLimite());
+    await expect(proveedor.responder([{ remitente: 'usuario', contenido: 'Hola' }], CATALOGO)).rejects.toMatchObject({ estado: 503, message: expect.stringMatching(/muchas consultas/) });
+  });
+
+  test('si el modelo inventa una función (400 tool_use_failed) se pide de nuevo sin funciones', async () => {
+    ia.apiKey = 'clave-de-prueba';
+    const fetch = jest.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(respuestaJson(400, { error: { code: 'tool_use_failed', message: 'tool call validation failed' } }))
+      .mockResolvedValueOnce(conTexto('Te respondo sin herramientas.'));
+    expect((await proveedor.responder([{ remitente: 'usuario', contenido: 'Hola' }], CATALOGO)).contenido).toBe('Te respondo sin herramientas.');
+    expect(JSON.parse(fetch.mock.calls[1][1].body).tool_choice).toBe('none');
+  });
+
+  test('la línea GIMNASIOS se quita del texto y se combina con la de especialidad', async () => {
+    ia.apiKey = 'clave-de-prueba';
+    jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(conTexto('Abajo tienes gimnasios cerca de ti.\nGIMNASIOS: sí\nESPECIALIDAD: Entrenamiento personal'));
+    expect(await proveedor.responder([{ remitente: 'usuario', contenido: '¿Qué gimnasio me recomiendas?' }], CATALOGO))
+      .toEqual({ contenido: 'Abajo tienes gimnasios cerca de ti.', especialidad: 'Entrenamiento personal', gimnasios: true });
+    // También si el modelo la deja al final de la última frase.
+    globalThis.fetch.mockResolvedValueOnce(conTexto('Te dejo opciones abajo. GIMNASIOS: sí'));
+    expect(await proveedor.responder([{ remitente: 'usuario', contenido: 'busco gym' }], CATALOGO))
+      .toEqual({ contenido: 'Te dejo opciones abajo.', especialidad: null, gimnasios: true });
+  });
+
+  test('mientras llega en vivo, el comienzo de la marca no se muestra', () => {
+    expect(proveedor.visibleParcial('Abajo tienes opciones.\nGIMNA')).toBe('Abajo tienes opciones.');
+    expect(proveedor.visibleParcial('Abajo tienes opciones.\nGIMNASIOS: s')).toBe('Abajo tienes opciones.');
+    expect(proveedor.visibleParcial('Abajo tienes opciones. GIMN')).toBe('Abajo tienes opciones.');
+  });
+});
+
 describe('¿Cómo voy hoy? (SC-47)', () => {
   const conResumen = (contenido = null) => respuestaJson(200, { choices: [{ message: {
     role: 'assistant', content: contenido, tool_calls: [{ id: 'c2', type: 'function', function: { name: 'resumen_del_dia', arguments: '{}' } }],
@@ -203,7 +293,7 @@ describe('¿Cómo voy hoy? (SC-47)', () => {
     const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValue(conResumen());
     expect(await proveedor.responder([{ remitente: 'usuario', contenido: '¿Cómo voy hoy?' }], CATALOGO)).toEqual({ resumen: true });
     const cuerpo = JSON.parse(fetch.mock.calls[0][1].body);
-    expect(cuerpo.tools.map((h) => h.function.name)).toEqual(['agregar_alimentos', 'resumen_del_dia']);
+    expect(cuerpo.tools.map((h) => h.function.name)).toEqual(['agregar_alimentos', 'resumen_del_dia', 'buscar_gimnasios', 'proponer_plan_macros', 'proponer_plan_comidas', 'ir_a']);
     expect(proveedor.instrucciones(CATALOGO)).toContain('resumen_del_dia');
   });
 
@@ -243,7 +333,7 @@ describe('respuesta en vivo (SC-47)', () => {
     const partes = [];
     const resultado = await proveedor.responderEnVivo([{ remitente: 'usuario', contenido: 'Me duele la rodilla' }], CATALOGO, (t) => partes.push(t));
     expect(JSON.parse(fetch.mock.calls[0][1].body).stream).toBe(true);
-    expect(resultado).toEqual({ contenido: 'Para la rodilla te conviene un kinesiólogo.', especialidad: 'Kinesiología' });
+    expect(resultado).toEqual({ contenido: 'Para la rodilla te conviene un kinesiólogo.', especialidad: 'Kinesiología', gimnasios: false });
     expect(partes.length).toBeGreaterThan(0);
     // Ninguna parte mostró la marca ni el formato.
     for (const parte of partes) expect(parte).not.toMatch(/ESPECIAL|\*\*/);
@@ -261,14 +351,14 @@ describe('respuesta en vivo (SC-47)', () => {
     expect(resultado).toEqual({ pedido: { alimentos: [{ nombre: 'arroz', gramos: 150 }], momento: 'almuerzo' } });
   });
 
-  test('un corte del proveedor o una respuesta vacía responden 503', async () => {
+  test('un corte del proveedor responde 503; una respuesta vacía invita a seguir', async () => {
     ia.apiKey = 'clave-de-prueba';
     jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true, status: 200, body: new ReadableStream({ start(control) { control.error(new Error('corte')); } }),
     });
     await expect(proveedor.responderEnVivo([{ remitente: 'usuario', contenido: 'Hola' }], CATALOGO)).rejects.toMatchObject({ estado: 503 });
     jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(enPartes(['[DONE]']));
-    await expect(proveedor.responderEnVivo([{ remitente: 'usuario', contenido: 'Hola' }], CATALOGO)).rejects.toMatchObject({ estado: 503 });
+    expect((await proveedor.responderEnVivo([{ remitente: 'usuario', contenido: 'Hola' }], CATALOGO)).contenido).toMatch(/^No alcancé a entender/);
   });
 
   test('en modo de prueba la respuesta simulada también llega por partes', async () => {
@@ -288,5 +378,109 @@ describe('respuesta en vivo (SC-47)', () => {
     ['Usa el IMC', 'Usa el IMC'],
   ])('lo visible de «%s» es «%s»', (parcial, visible) => {
     expect(proveedor.visibleParcial(parcial)).toBe(visible);
+  });
+});
+
+// Revisión del PO del 02-12-2026: cada asistente lleva a la sección de la app que se le pide (función ir_a).
+describe('llevar a una sección', () => {
+  const conIrA = (destino, contenido = null) => respuestaJson(200, { choices: [{ message: { role: 'assistant', content: contenido,
+    tool_calls: [{ type: 'function', function: { name: 'ir_a', arguments: JSON.stringify({ destino }) } }] } }] });
+
+  test('cada espacio ofrece sus propios destinos', () => {
+    const destinos = (espacio) => proveedor.herramientasDe(espacio).find((h) => h.function.name === 'ir_a').function.parameters.properties.destino.enum;
+    expect(destinos('profesional')).toEqual(expect.arrayContaining(['publicar_horarios', 'reservas_por_confirmar', 'perfil_lugar']));
+    expect(destinos('administrador')).toEqual(expect.arrayContaining(['verificaciones', 'opiniones_asistente', 'contenido_gimnasios']));
+    expect(destinos('usuario')).toEqual(expect.arrayContaining(['citas', 'gimnasios', 'comidas']));
+    expect(destinos('usuario')).not.toContain('publicar_horarios');
+    expect(proveedor.herramientasDe('administrador').map((h) => h.function.name)).toEqual(['mostrar_graficos', 'ir_a']);
+  });
+
+  test('con ir_a devuelve el destino y una frase; un destino de otro espacio no lleva a ninguna parte', async () => {
+    ia.apiKey = 'clave-de-prueba';
+    jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(conIrA('publicar_horarios'));
+    expect(await proveedor.responder([{ remitente: 'usuario', contenido: 'llévame a publicar horarios' }], [], { espacio: 'profesional' }))
+      .toEqual({ contenido: 'Te llevo a Agenda › Publicar horarios.', especialidad: null, gimnasios: false, destino: 'publicar_horarios' });
+    globalThis.fetch.mockResolvedValueOnce(conIrA('verificaciones', 'Ahí ves las solicitudes pendientes.'));
+    expect(await proveedor.responder([{ remitente: 'usuario', contenido: 'abre verificaciones' }], [], { espacio: 'administrador', perfil: '- 3 pendientes' }))
+      .toMatchObject({ contenido: 'Ahí ves las solicitudes pendientes.', destino: 'verificaciones' });
+    globalThis.fetch.mockResolvedValueOnce(conIrA('verificaciones'));
+    expect((await proveedor.responder([{ remitente: 'usuario', contenido: 'abre verificaciones' }], CATALOGO)).destino).toBeUndefined();
+  });
+
+  test('el administrador recibe las cifras de la plataforma en sus instrucciones', async () => {
+    ia.apiKey = 'clave-de-prueba';
+    const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValue(conTexto('Hay 3 verificaciones pendientes.'));
+    await proveedor.responder([{ remitente: 'usuario', contenido: '¿Cuántas verificaciones hay?' }], [], { espacio: 'administrador', perfil: '- Verificaciones pendientes: 3.' });
+    const sistema = JSON.parse(fetch.mock.calls[0][1].body).messages[0].content;
+    expect(sistema).toMatch(/asistente de FitSearch para el equipo de administración/);
+    expect(sistema).toContain('- Verificaciones pendientes: 3.');
+    expect(sistema).toMatch(/Responde las preguntas sobre cifras solo con estos datos/);
+  });
+
+  test('en modo de prueba «llévame a…» lleva al destino que nombra', async () => {
+    expect(await proveedor.responder([{ remitente: 'usuario', contenido: 'Llévame a mis citas' }], CATALOGO)).toMatchObject({ destino: 'citas' });
+    expect(await proveedor.responder([{ remitente: 'usuario', contenido: 'abre los reportes' }], [], { espacio: 'administrador' })).toMatchObject({ destino: 'reportes' });
+  });
+});
+
+// Revisión del PO del 02-12-2026: el asistente del administrador responde con gráficos (función mostrar_graficos).
+describe('gráficos del administrador', () => {
+  const conGraficos = (argumentos) => respuestaJson(200, { choices: [{ message: { role: 'assistant', content: null,
+    tool_calls: [{ type: 'function', function: { name: 'mostrar_graficos', arguments: argumentos } }] } }] });
+
+  test('con mostrar_graficos devuelve el tema; un tema desconocido muestra la semana y el usuario no recibe gráficos', async () => {
+    ia.apiKey = 'clave-de-prueba';
+    const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(conGraficos(JSON.stringify({ tema: 'reservas' })));
+    expect(await proveedor.responder([{ remitente: 'usuario', contenido: '¿Cómo van las reservas?' }], [], { espacio: 'administrador' })).toEqual({ graficos: 'reservas' });
+    expect(JSON.parse(fetch.mock.calls[0][1].body).messages[0].content).toMatch(/usa la función mostrar_graficos/);
+    globalThis.fetch.mockResolvedValueOnce(conGraficos('{mal'));
+    expect(await proveedor.responder([{ remitente: 'usuario', contenido: '¿Cómo va todo?' }], [], { espacio: 'administrador' })).toEqual({ graficos: 'semana' });
+    globalThis.fetch.mockResolvedValueOnce(conGraficos(JSON.stringify({ tema: 'semana' })));
+    expect((await proveedor.responder([{ remitente: 'usuario', contenido: '¿Cómo va la semana?' }], CATALOGO)).graficos).toBeUndefined();
+  });
+
+  test('en modo de prueba, «¿cómo va la semana?» pide los gráficos de la semana', async () => {
+    expect(await proveedor.responder([{ remitente: 'usuario', contenido: '¿Cómo va la semana?' }], [], { espacio: 'administrador' })).toEqual({ graficos: 'semana' });
+    expect((await proveedor.responder([{ remitente: 'usuario', contenido: '¿Cómo estás?' }], [], { espacio: 'administrador' })).graficos).toBeUndefined();
+  });
+});
+
+// Pedido del 03-12-2026: el asistente del usuario arma planes de macronutrientes y de comidas.
+describe('planes armados por el asistente', () => {
+  const conLlamada = (nombre, argumentos) => respuestaJson(200, { choices: [{ message: {
+    role: 'assistant', content: null, tool_calls: [{ id: 'c3', type: 'function', function: { name: nombre, arguments: argumentos } }],
+  } }] });
+  const preguntar = (texto) => proveedor.responder([{ remitente: 'usuario', contenido: texto }], CATALOGO);
+
+  test('lee el plan que pidió el modelo, con más espacio de respuesta que el de los otros espacios', async () => {
+    ia.apiKey = 'clave-de-prueba';
+    const macros = { nombre: 'Volumen', proteinas: 30, carbohidratos: 45, grasas: 25 };
+    const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(conLlamada('proponer_plan_macros', JSON.stringify(macros)));
+    expect(await preguntar('Arma un plan de macros para ganar masa')).toEqual({ planMacros: macros });
+    expect(JSON.parse(fetch.mock.calls[0][1].body).max_tokens).toBe(2400);
+    const comidas = { nombre: 'Minuta', tipo: 'dia', comidas: [{ momento: 'almuerzo', alimento: 'pechuga de pollo cocida', gramos: 150 }] };
+    fetch.mockResolvedValueOnce(conLlamada('proponer_plan_comidas', JSON.stringify(comidas)));
+    expect(await preguntar('Hazme una minuta para hoy')).toEqual({ planComidas: comidas });
+    // Argumentos cortados (por ejemplo, un plan demasiado largo): el plan llega vacío y el asistente lo dice.
+    fetch.mockResolvedValueOnce(conLlamada('proponer_plan_comidas', '{"nombre":"Minuta","comidas":[{"momento"'));
+    expect(await preguntar('Hazme una minuta para la semana')).toEqual({ planComidas: {} });
+    expect(proveedor.instrucciones(CATALOGO)).toMatch(/proponer_plan_macros[\s\S]*proponer_plan_comidas/);
+  });
+
+  test('el profesional y el administrador no tienen estas funciones', () => {
+    for (const espacio of ['profesional', 'administrador']) {
+      expect(proveedor.herramientasDe(espacio).map((h) => h.function.name)).not.toContain('proponer_plan_comidas');
+    }
+  });
+
+  test('en modo de prueba reconoce los pedidos de plan según el objetivo, sin confundirlos con otras preguntas', async () => {
+    expect(await preguntar('Créame un plan de macros para bajar de peso')).toEqual({
+      planMacros: { nombre: 'Definición', proteinas: 35, carbohidratos: 35, grasas: 30 },
+    });
+    const semana = (await preguntar('Arma un plan de comidas para la semana')).planComidas;
+    expect(semana).toMatchObject({ nombre: 'Minuta equilibrada', tipo: 'semana' });
+    expect(new Set(semana.comidas.map((c) => c.dia))).toEqual(new Set([1, 2, 3, 4, 5, 6, 7]));
+    expect((await preguntar('Arma un plan de comidas para un día')).planComidas.tipo).toBe('dia');
+    expect(await preguntar('¿Qué es un plan de macros?')).not.toHaveProperty('planMacros');
   });
 });

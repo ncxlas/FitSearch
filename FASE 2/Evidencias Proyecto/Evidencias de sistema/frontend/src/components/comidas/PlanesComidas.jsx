@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import Alerta from '../Alerta.jsx';
 import Icono from '../Icono.jsx';
 import EditorPlanComidas from './EditorPlanComidas.jsx';
+import { RepartoPlanComidas } from './Compatibilidad.jsx';
+import { planesDeMacros, repartoDePlanComidas } from './compatibilidadPlanes.js';
 import { DIAS } from './planComun.js';
 import { formatearNumero } from '../../services/formato.js';
 import {
-  actualizarPlanComida, crearPlanComida, eliminarPlanComida, listarPlanesComida, usarPlanComida,
+  actualizarPlanComida, crearPlanComida, eliminarPlanComida, listarPlanesComida, obtenerPlan, usarPlanComida,
 } from '../../services/comidas.service.js';
 import './PlanesComidas.css';
 
@@ -43,8 +45,9 @@ export function DetallePlan({ plan, diaInicial }) {
   );
 }
 
-// Planes de comidas (SC-44): la lista (hasta 10, uno en uso), crear, editar, ver, usar y eliminar.
-export default function PlanesComidas({ alCambiar }) {
+// Planes de comidas (SC-44): la lista (hasta 10, uno en uso), crear, editar, ver, usar y eliminar. Cada plan muestra de
+// dónde vienen sus calorías y si encaja con el plan de macronutrientes en uso (03-12-2026).
+export default function PlanesComidas({ alCambiar, alVerMacros }) {
   const [estado, setEstado] = useState({ cargando: true });
   const [editor, setEditor] = useState(null);
   const [abierto, setAbierto] = useState(null);
@@ -52,10 +55,13 @@ export default function PlanesComidas({ alCambiar }) {
   const [ocupado, setOcupado] = useState(false);
   const [mensaje, setMensaje] = useState(null);
   const [errorEditor, setErrorEditor] = useState({ texto: '', detalles: {} });
+  const [macros, setMacros] = useState([]);
 
   useEffect(() => {
     let activo = true;
     listarPlanesComida().then((datos) => activo && setEstado({ datos })).catch((error) => activo && setEstado({ error: error.message }));
+    // Los planes de macronutrientes solo sirven para comparar: si no cargan, la lista se muestra igual.
+    obtenerPlan().then((datos) => activo && setMacros(planesDeMacros(datos))).catch(() => {});
     return () => { activo = false; };
   }, []);
 
@@ -111,7 +117,7 @@ export default function PlanesComidas({ alCambiar }) {
       <section className="panel-tarjeta planes-comidas__cabecera" aria-labelledby="titulo-planes-comidas">
         <div>
           <h2 id="titulo-planes-comidas" className="panel-tarjeta__titulo">Tus planes de comidas</h2>
-          <p className="texto-secundario">Qué comer en cada momento del día. El plan en uso aparece en tu Resumen como «Hoy te toca…» y lo registras con un toque.</p>
+          <p className="texto-secundario">Qué comer en cada momento del día. El plan en uso aparece en tu Resumen como «Hoy te toca…» y lo registras con un toque. Cada plan muestra de dónde vienen sus calorías y si encaja con tu plan de macronutrientes.</p>
         </div>
         <div className="planes-comidas__crear">
           <button type="button" className="boton boton--principal boton--compacto" disabled={planes.length >= max} onClick={() => { setMensaje(null); setEditor({ plan: null }); }}>
@@ -129,7 +135,9 @@ export default function PlanesComidas({ alCambiar }) {
         </div>
       ) : (
         <ul className="planes-comidas__lista">
-          {planes.map((plan) => (
+          {planes.map((plan) => {
+            const reparto = repartoDePlanComidas(plan);
+            return (
             <li key={plan.id} className={`panel-tarjeta tarjeta-plan-comidas${plan.enUso ? ' tarjeta-plan-comidas--en-uso' : ''}`}>
               <div className="tarjeta-plan-comidas__encabezado">
                 <div>
@@ -139,9 +147,11 @@ export default function PlanesComidas({ alCambiar }) {
                     <span>{plan.tipo === 'semana' ? 'Semana' : 'Un día'}</span>
                     <span>≈ {formatearNumero(plan.caloriasPromedio)} kcal al día</span>
                     {plan.profesional && <span>De {plan.profesional.nombre}{plan.profesional.especialidad ? ` (${plan.profesional.especialidad})` : ''}</span>}
+                    {plan.origen === 'asistente' && <span>Del asistente IA</span>}
                   </p>
                 </div>
               </div>
+              {reparto && <RepartoPlanComidas reparto={reparto} macros={macros} alVerMacros={alVerMacros} />}
               {abierto === plan.id && <DetallePlan plan={plan} />}
               {confirmar === plan.id ? (
                 <div className="tarjeta-plan-comidas__confirmar" role="group" aria-label={`Eliminar ${plan.nombre}`}>
@@ -164,7 +174,8 @@ export default function PlanesComidas({ alCambiar }) {
                 </div>
               )}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
       <p className="comidas__nota texto-secundario">Los planes son una guía para organizarte; no reemplazan la evaluación de un nutricionista.</p>

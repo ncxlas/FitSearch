@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { validarInicioSesion, validarPerfil, validarRegistro, validarRestablecer } from './validaciones.js';
+import { normalizarRut, rutVisible, validarInicioSesion, validarPerfil, validarRegistro, validarRestablecer } from './validaciones.js';
 
 describe('validaciones', () => {
   test('registro válido no tiene errores', () => {
@@ -40,4 +40,13 @@ describe('validaciones', () => {
   test('perfil completo y válido no tiene errores', () => {
     expect(validarPerfil({ pesoKg: '70.5', alturaCm: '175', edad: '30', sexo: 'femenino', actividadFisica: 'moderada' })).toEqual({});
   });
+});
+
+// SC-49: RUT con el mismo cálculo que el backend (módulo 11), guardado sin puntos y con guion.
+describe('RUT', () => {
+  test.each([['12.345.678-5', '12345678-5'], ['123456785', '12345678-5'], ['10.000.013-k', '10000013-K']])('%s → %s', (entrada, esperado) => {
+    expect(normalizarRut(entrada)).toBe(esperado);
+  });
+  test.each(['12.345.678-4', '1-9', '', 'abc'])('rechaza %p', (entrada) => expect(normalizarRut(entrada)).toBeNull());
+  test('lo muestra con puntos', () => expect(rutVisible('12345678-5')).toBe('12.345.678-5'));
 });

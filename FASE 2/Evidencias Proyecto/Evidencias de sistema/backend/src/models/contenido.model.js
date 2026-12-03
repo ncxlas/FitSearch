@@ -16,15 +16,19 @@ const CATALOGOS = {
       _count: { select: { registros: true } },
     },
   },
+  // Gimnasios con su ficha completa y sus fotos, la portada primero (SC-50).
   establecimientos: {
     tabla: 'establecimiento', activo: 'activo', buscarEn: ['nombre', 'comuna', 'direccion'],
     seleccion: {
-      id: true, nombre: true, categoria: true, comuna: true, direccion: true, instagram: true, ubicacionLat: true, ubicacionLng: true, activo: true,
+      id: true, nombre: true, comuna: true, direccion: true, instagram: true, ubicacionLat: true, ubicacionLng: true, activo: true,
+      descripcion: true, telefono: true, whatsapp: true, sitioWeb: true, facebook: true, tiktok: true,
+      horario: true, horarioNota: true, servicios: true, planes: true,
+      fotos: { select: { id: true }, orderBy: [{ orden: 'asc' }, { id: 'asc' }] },
       _count: { select: { profesionales: true } },
     },
   },
 };
-const NOMBRE = { especialidades: 'una especialidad', alimentos: 'un alimento', establecimientos: 'un establecimiento' };
+const NOMBRE = { especialidades: 'una especialidad', alimentos: 'un alimento', establecimientos: 'un gimnasio' };
 const noEncontrado = () => new ErrorHttp(404, 'No encontramos ese elemento');
 const nombreRepetido = (catalogo) => new ErrorHttp(409, `Ya existe ${NOMBRE[catalogo]} con ese nombre`, { nombre: `Ya existe ${NOMBRE[catalogo]} con ese nombre` });
 

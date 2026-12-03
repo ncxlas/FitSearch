@@ -101,10 +101,10 @@ export default function Comidas() {
 
   let contenido;
   if (pestana === 'planes-comida') {
-    contenido = <PlanesComidas alCambiar={recargar} />;
+    contenido = <PlanesComidas alCambiar={recargar} alVerMacros={() => setPestana('plan')} />;
   } else if (pestana === 'plan') {
     // El plan no depende del día elegido; al guardarlo se recarga el resumen para que use el plan nuevo.
-    contenido = <PlanAlimentacion alGuardar={recargar} />;
+    contenido = <PlanAlimentacion alGuardar={recargar} alVerComidas={() => setPestana('planes-comida')} />;
   } else if (!datos) {
     contenido = <p className="comidas__estado" role="status">Cargando tus comidas…</p>;
   } else if (datos.error) {
@@ -181,7 +181,7 @@ export default function Comidas() {
         <section className="panel-tarjeta tarjeta-comidas" aria-labelledby="titulo-comidas-dia">
           <div className="tarjeta-comidas__encabezado">
             <h2 id="titulo-comidas-dia" className="panel-tarjeta__titulo">Comidas {esHoy ? 'de hoy' : 'del día'}</h2>
-            <button type="button" className="enlace-panel boton-texto" onClick={() => setPestana('comidas')}>Ver todas <Icono nombre="flecha" tamano={16} /></button>
+            <button type="button" className="enlace-panel boton-texto" onClick={() => setPestana('comidas')}>Ver todas</button>
           </div>
           <ComidasDelDia momentos={dia.momentos} compacta alRegistrar={abrirRegistro} />
         </section>
@@ -203,7 +203,7 @@ export default function Comidas() {
           <section className="tarjeta-asistente-comidas" aria-labelledby="titulo-asistente-comidas">
             <h2 id="titulo-asistente-comidas">Anótalo conversando</h2>
             <p>Pídele al asistente «agrega 100 g de pollo a mi almuerzo» y lo sumará a tus comidas de hoy.</p>
-            <Link to="/asistente/nuevo?inicio=comida" className="boton boton--principal boton--compacto">Abrir asistente <Icono nombre="flecha" tamano={18} /></Link>
+            <Link to="/asistente/nuevo?inicio=comida" className="boton boton--principal boton--compacto">Abrir asistente</Link>
           </section>
         </div>
 

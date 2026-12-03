@@ -1,11 +1,11 @@
-// Secciones de la aplicación con sesión: las usan el menú lateral, la barra inferior, los accesos rápidos
-// del Inicio y la página "Próximamente". Las marcadas como próximamente aún no están construidas.
+// Secciones de la aplicación con sesión: las usan el menú lateral, la barra inferior y la página "Próximamente"
+// (los accesos rápidos del Inicio se quitaron el 01-12-2026, revisión del PO). Las marcadas como próximamente aún no están construidas.
 // El usuario y el profesional tienen cada uno su propio espacio, con su menú y su Inicio (DAS, D25).
 export const SECCIONES = {
   inicio: { ruta: '/inicio', nombre: 'Inicio', icono: 'casa' },
   profesionales: { ruta: '/profesionales', nombre: 'Profesionales', icono: 'profesional' },
-  // Directorio de establecimientos que registra el administrador (FS-HU-25 y FS-HU-30).
-  centros: { ruta: '/centros-salud', nombre: 'Centros de salud', icono: 'hospital' },
+  // Directorio de gimnasios que registra el administrador (FS-HU-25 y FS-HU-30). Los centros de salud salieron de
+  // FitSearch el 30-11-2026 (SC-50).
   gimnasios: { ruta: '/gimnasios', nombre: 'Gimnasios', icono: 'mancuerna' },
   // El historial de chats vive dentro del asistente IA, no en el menú (decisión del PO del 05-10-2026; FS-HU-07).
   asistente: { ruta: '/asistente', nombre: 'Asistente IA', icono: 'chispa' },
@@ -18,10 +18,12 @@ export const SECCIONES = {
     ruta: '/citas', nombre: 'Mis citas', icono: 'calendario',
     descripcion: 'Pronto podrás reservar horas con profesionales y ver aquí tus próximas citas.',
   },
+  // SC-49 (feedback de usuaria): recetas, licencias, exámenes y otros papeles.
+  // SC-49 (28-11-2026): sin botón en el menú; los documentos están en el historial de Mis citas, por profesional.
+  documentos: { ruta: '/citas?grupo=historial', nombre: 'Mis documentos', icono: 'documento' },
 };
 
-export const MENU_LATERAL = ['inicio', 'profesionales', 'centros', 'gimnasios', 'asistente', 'comidas', 'perfil', 'citas'];
-export const ACCESOS_RAPIDOS = ['profesionales', 'centros', 'gimnasios', 'citas', 'asistente', 'comidas'];
+export const MENU_LATERAL = ['inicio', 'profesionales', 'gimnasios', 'asistente', 'comidas', 'perfil', 'citas'];
 export const BARRA_INFERIOR = [
   { seccion: 'inicio', nombre: 'Inicio', icono: 'casa' },
   { seccion: 'profesionales', nombre: 'Profesionales', icono: 'buscar' },
@@ -44,18 +46,25 @@ export const SECCIONES_PROFESIONAL = {
   mensajes: { ruta: '/profesional/mensajes', nombre: 'Mensajes', icono: 'chat' },
   reportes: { ruta: '/profesional/reportes', nombre: 'Reportes', icono: 'grafico' },
   configuracion: { ruta: '/profesional/configuracion', nombre: 'Configuración', icono: 'ajustes' },
+  // Revisión del PO del 01-12-2026: asistente de IA del profesional, para todo lo de su espacio.
+  asistente: { ruta: '/profesional/asistente', nombre: 'Asistente IA', icono: 'chispa' },
+  // SC-49: la documentación de cada cliente está en Clientes › Ver historial (28-11-2026).
+  documentos: { ruta: '/profesional/clientes', nombre: 'Documentos', icono: 'documento' },
 };
 
 // Espacio del administrador (11-11-2026): mismo diseño que los otros espacios. Verificaciones va segunda porque es la cola
 // de trabajo del día; Profesionales es el directorio.
 export const SECCIONES_ADMINISTRADOR = {
-  dashboard: { ruta: '/admin/dashboard', nombre: 'Dashboard', icono: 'casa' },
+  // Revisión del PO del 02-12-2026: el botón se llama «Inicio», como en los otros espacios.
+  dashboard: { ruta: '/admin/dashboard', nombre: 'Inicio', icono: 'casa' },
   verificaciones: { ruta: '/admin/verificaciones', nombre: 'Verificaciones', icono: 'escudo' },
   profesionales: { ruta: '/admin/profesionales', nombre: 'Profesionales', icono: 'profesional' },
   usuarios: { ruta: '/admin/usuarios', nombre: 'Usuarios', icono: 'grupo' },
   reportes: { ruta: '/admin/reportes', nombre: 'Reportes', icono: 'grafico' },
   // Catálogos de especialidades, alimentos y establecimientos (FS-HU-30).
   contenido: { ruta: '/admin/contenido', nombre: 'Contenido', icono: 'capas' },
+  // Revisión del PO del 02-12-2026: asistente de IA del administrador.
+  asistente: { ruta: '/admin/asistente', nombre: 'Asistente IA', icono: 'chispa' },
 };
 
 export const ESPACIOS = {
@@ -63,20 +72,23 @@ export const ESPACIOS = {
   usuario: { secciones: { ...SECCIONES, mensajes: { ruta: '/mensajes', nombre: 'Mensajes', icono: 'chat' } }, menu: [...MENU_LATERAL, 'mensajes'], barra: BARRA_INFERIOR },
   profesional: {
     secciones: SECCIONES_PROFESIONAL,
-    menu: ['inicio', 'agenda', 'clientes', 'mensajes', 'reportes', 'perfil'],
+    menu: ['inicio', 'agenda', 'clientes', 'mensajes', 'asistente', 'reportes', 'perfil'],
     barra: [
       { seccion: 'inicio', nombre: 'Inicio', icono: 'casa' },
       { seccion: 'agenda', nombre: 'Agenda', icono: 'calendario' },
+      // Revisión del PO del 01-12-2026: el asistente de IA también en la barra del celular, al centro como en la del usuario.
+      { seccion: 'asistente', nombre: 'Chat IA', icono: 'chispa' },
       { seccion: 'clientes', nombre: 'Clientes', icono: 'grupo' },
       { seccion: 'perfil', nombre: 'Perfil', icono: 'usuario' },
     ],
   },
   administrador: {
     secciones: SECCIONES_ADMINISTRADOR,
-    menu: ['dashboard', 'verificaciones', 'profesionales', 'usuarios', 'reportes', 'contenido'],
+    menu: ['dashboard', 'verificaciones', 'profesionales', 'usuarios', 'reportes', 'contenido', 'asistente'],
     barra: [
       { seccion: 'dashboard', nombre: 'Inicio', icono: 'casa' },
       { seccion: 'verificaciones', nombre: 'Verificar', icono: 'escudo' },
+      { seccion: 'asistente', nombre: 'Chat IA', icono: 'chispa' },
       { seccion: 'usuarios', nombre: 'Usuarios', icono: 'grupo' },
       { seccion: 'reportes', nombre: 'Reportes', icono: 'grafico' },
     ],

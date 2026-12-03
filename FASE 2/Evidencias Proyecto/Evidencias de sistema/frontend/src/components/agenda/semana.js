@@ -39,16 +39,20 @@ export function diaCorto(fecha) {
   return `${NOMBRES[(new Date(ms(fecha)).getUTCDay() + 6) % 7]} ${dia} ${MESES[mes - 1].slice(0, 3)}`;
 }
 
-// Rango de horas visible: al menos el de las reglas y, si hay horarios antes o después, se amplía a la hora entera.
-export function rangoVisible(horarios, { horaInicio, horaFin }) {
+// Rango de horas visible: al menos el de las reglas y, si hay horarios antes, se amplía a la hora entera. Revisión del PO
+// del 02-12-2026: nunca pasa de la hora máxima (21:00); antes podía llegar a «24:00», una hora que no existe.
+export function rangoVisible(horarios, { horaInicio, horaFin }, horaMaxima = '21:00') {
+  const maximo = aMinutos(horaMaxima);
   let inicio = aMinutos(horaInicio);
   let fin = aMinutos(horaFin);
   for (const h of horarios) {
     inicio = Math.min(inicio, Math.floor(aMinutos(h.horaInicio) / 60) * 60);
     fin = Math.max(fin, Math.ceil(aMinutos(h.horaFin) / 60) * 60);
   }
-  return { inicio, fin: Math.min(fin, 24 * 60) };
+  return { inicio, fin: Math.min(fin, maximo) };
 }
+// Horarios que terminan después de la hora máxima (publicados antes de ese límite): no caben en la semana.
+export const despuesDe = (horarios, horaMaxima = '21:00') => horarios.filter((h) => h.horaFin > horaMaxima);
 
 // Estados que se ven en la agenda (pedido del PO del 15-11-2026). Una hora que ya comenzó deja de estar «por
 // confirmar» o «confirmada»: si se confirmó, se cuenta como realizada (igual que en Reportes); si no, como no
@@ -82,10 +86,20 @@ export const NOTA_ESTADO = {
 };
 
 // Texto que leen los lectores de pantalla para cada horario del calendario.
-export function describirHorario(h) {
+export function describirHorario(h, lugar) {
   const estado = ESTADOS[estadoVisible(h)].toLowerCase();
   const quien = h.reserva ? `${h.reserva.usuario.nombre}, ${estado}` : estado;
-  return `${diaLargo(h.fecha)}, ${h.horaInicio} a ${h.horaFin}, ${quien}${h.bloqueado && h.reserva ? ', día bloqueado' : ''}`;
+  return `${diaLargo(h.fecha)}, ${h.horaInicio} a ${h.horaFin}, ${quien}${h.bloqueado && h.reserva ? ', día bloqueado' : ''}${lugar ? `, en ${lugar.nombre}` : ''}`;
+}
+
+// SC-49 (revisión del 28-11-2026): con varios lugares de atención, cada horario dice en cuál es y lleva su color. La
+// clave de un lugar es su id o «principal»; "lugares" llega de la semana (el principal primero, con id null).
+export const claveLugar = (ubicacionId) => String(ubicacionId ?? 'principal');
+export const nombreLugar = (l) => (l.id ? l.nombre : 'Lugar principal');
+export function lugarDe(lugares, h) {
+  if (!lugares || lugares.length < 2) return null;
+  const indice = lugares.findIndex((l) => claveLugar(l.id) === claveLugar(h.ubicacionId));
+  return indice < 0 ? null : { indice, nombre: nombreLugar(lugares[indice]), ...lugares[indice] };
 }
 
 // Horas en que se publicarán los bloques (uno solo o una serie de igual duración).

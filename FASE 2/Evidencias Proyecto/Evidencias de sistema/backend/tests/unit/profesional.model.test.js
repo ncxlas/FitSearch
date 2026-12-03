@@ -31,15 +31,16 @@ test('el buscador compara la comuna guardada con sus espacios unidos, al filtrar
   // Con una comuna basta: la región no agrega otra condición.
   await listar({ usuarioId: 1, comuna: 'San Antonio', region: 'Valparaíso' });
   const conComuna = Prisma.sql(...prisma.$queryRaw.mock.calls[1]);
-  expect(conComuna.sql).toMatch(new RegExp(`AND ${comunaUnida} IN \\(\\?\\)`));
-  expect(conComuna.values).toEqual(['San Antonio']);
+  // SC-49: también cuenta la comuna de sus otros lugares de atención (las mismas formas, una segunda vez).
+  expect(conComuna.sql).toMatch(new RegExp(`AND \\(${comunaUnida} IN \\(\\?\\)\\s+OR EXISTS \\(SELECT 1 FROM ubicaciones_profesional ul`));
+  expect(conComuna.values).toEqual(['San Antonio', 'San Antonio']);
 
   prisma.$queryRaw.mockClear();
   await listar({ usuarioId: 1, region: 'Valparaíso' });
   const conRegion = Prisma.sql(...prisma.$queryRaw.mock.calls[1]);
-  expect(conRegion.sql).toMatch(new RegExp(`COUNT\\(\\*\\) AS total .* AND ${comunaUnida} IN \\(\\?(, ?\\?)+\\)`, 's'));
+  expect(conRegion.sql).toMatch(new RegExp(`COUNT\\(\\*\\) AS total .* AND \\(${comunaUnida} IN \\(\\?(, ?\\?)+\\)`, 's'));
   // Las comunas de la región y, al final, la forma anterior de Llaillay («Llay-Llay», 15-11-2026).
-  expect(conRegion.values).toEqual([...comunasDeRegion('Valparaíso'), 'Llay-Llay']);
+  expect(conRegion.values).toEqual([...comunasDeRegion('Valparaíso'), 'Llay-Llay', ...comunasDeRegion('Valparaíso'), 'Llay-Llay']);
 });
 
 // Pedido del PO del 16-11-2026: la palabra clave se busca en la presentación del profesional, que el listado trae
@@ -60,7 +61,7 @@ test('la palabra clave se busca en el nombre, la especialidad y la presentación
 test('al filtrar por Llaillay también busca la forma anterior «Llay-Llay»', async () => {
   prisma.$queryRaw.mockImplementation((partes) => Promise.resolve(partes.join('').includes('COUNT(*) AS total') ? [{ total: 0n }] : []));
   await listar({ usuarioId: 1, comuna: 'llaillay' });
-  expect(Prisma.sql(...prisma.$queryRaw.mock.calls[1]).values).toEqual(['Llaillay', 'Llay-Llay']);
+  expect(Prisma.sql(...prisma.$queryRaw.mock.calls[1]).values).toEqual(['Llaillay', 'Llay-Llay', 'Llaillay', 'Llay-Llay']);
 });
 
 test('guardar la ficha la crea si la cuenta profesional todavía no tiene una', async () => {

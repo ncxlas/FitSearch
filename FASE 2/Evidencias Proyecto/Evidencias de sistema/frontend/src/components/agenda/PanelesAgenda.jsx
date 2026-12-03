@@ -6,7 +6,8 @@ import Icono from '../Icono.jsx';
 import { solicitar } from '../../services/api.js';
 import { ahoraChile, textoDuracion } from '../../services/agenda.js';
 import { fechaValida } from '../../services/reservas.js';
-import { aHora, aMinutos, bloquesPrevistos, diaCorto, diaLargo, ESTADOS, estadoVisible, NOTA_ESTADO, sumarDias } from './semana.js';
+import { rutVisible } from '../../services/validaciones.js';
+import { aHora, aMinutos, bloquesPrevistos, claveLugar, diaCorto, diaLargo, ESTADOS, estadoVisible, nombreLugar, NOTA_ESTADO, sumarDias } from './semana.js';
 import '../Interruptor.css';
 import './PanelesAgenda.css';
 
@@ -49,7 +50,9 @@ function Confirmar({ pregunta, accion, onConfirmar, onVolver, ocupado }) {
 const modalidadTexto = { presencial: 'Presencial', online: 'Online' };
 
 // Detalle del horario elegido en el calendario: quién reservó, su mensaje y las acciones posibles.
-export function DetalleHorario({ horario, onCambio, onCerrar }) {
+export function DetalleHorario({ horario, lugares = [], onCambio, onCerrar }) {
+  // SC-49: con varios lugares, el detalle dice en cuál es el horario.
+  const lugarDelHorario = lugares.length > 1 ? lugares.find((l) => (l.id ?? null) === (horario.ubicacionId ?? null)) : null;
   const [pregunta, setPregunta] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
@@ -74,6 +77,17 @@ export function DetalleHorario({ horario, onCambio, onCerrar }) {
     nuevo === 'confirmada' ? 'Reserva confirmada. Le avisamos por correo.' : 'Reserva cancelada. El horario vuelve a estar libre.',
   );
   const retirar = () => ejecutar(() => solicitar(`/disponibilidades/${horario.id}`, { metodo: 'DELETE' }), 'Horario retirado.');
+  // SC-49 (revisión del 28-11-2026): un horario libre se puede pasar a otro de sus lugares (por ejemplo, si se publicó
+  // en el principal sin querer). La API revisa igual que el lugar sea suyo y que no choque.
+  const otrosLugares = lugares.length > 1 ? lugares.filter((l) => claveLugar(l.id) !== claveLugar(horario.ubicacionId)) : [];
+  const [destino, setDestino] = useState('');
+  const mover = () => {
+    const l = otrosLugares.find((o) => claveLugar(o.id) === destino);
+    if (!l) return;
+    ejecutar(() => solicitar(`/disponibilidades/${horario.id}`, {
+      metodo: 'PUT', cuerpo: { fecha: horario.fecha, horaInicio: horario.horaInicio, horaFin: horario.horaFin, ubicacionId: l.id ?? null },
+    }), `Moviste el horario a ${nombreLugar(l)}.`);
+  };
 
   return (
     <Panel id="detalle-horario" titulo={`${diaLargo(horario.fecha)}`} onCerrar={onCerrar}>
@@ -83,14 +97,18 @@ export function DetalleHorario({ horario, onCambio, onCerrar }) {
       </p>
       <span className={`estado-agenda estado-agenda--${visible}`}>{ESTADOS[visible]}</span>
       {NOTA_ESTADO[visible] && <p className="panel-agenda__nota">{NOTA_ESTADO[visible]}</p>}
+      {lugarDelHorario && <p className="panel-agenda__nota"><Icono nombre="pin" tamano={16} /> {lugarDelHorario.id ? `${lugarDelHorario.nombre} · ${lugarDelHorario.direccion}, ${lugarDelHorario.comuna}` : `Lugar principal${lugarDelHorario.comuna ? ` · ${[lugarDelHorario.direccion, lugarDelHorario.comuna].filter(Boolean).join(', ')}` : ''}`}</p>}
       {horario.bloqueado && <p className="panel-agenda__nota"><Icono nombre="candadoCerrado" tamano={16} /> Este día está bloqueado: el horario no se muestra a los usuarios.</p>}
       <Alerta>{error}</Alerta>
       {reserva ? (
         <>
           <dl className="panel-agenda__datos">
             <div><dt>Cliente</dt><dd><Link to={`/profesional/clientes/${reserva.usuario.id}`}>{reserva.usuario.nombre}</Link></dd></div>
+            {reserva.usuario.rut && <div><dt>RUT</dt><dd>{rutVisible(reserva.usuario.rut)}</dd></div>}
             {reserva.modalidad && <div><dt>Modalidad</dt><dd>{modalidadTexto[reserva.modalidad]}</dd></div>}
             {reserva.primeraVisita !== null && <div><dt>Primera visita</dt><dd>{reserva.primeraVisita ? 'Sí' : 'No'}</dd></div>}
+            {/* SC-49: la persona confirmó que asistirá. */}
+            {horario.estado === 'confirmada' && <div><dt>Asistencia</dt><dd>{reserva.asistenciaConfirmada ? 'Confirmada por la persona' : 'Sin confirmar aún'}</dd></div>}
           </dl>
           <blockquote className="panel-agenda__mensaje">{reserva.mensaje}</blockquote>
           {/* Si la hora llega con la pregunta de cancelar abierta (revisión del PR 63), la pregunta se cierra sola. */}
@@ -126,6 +144,18 @@ export function DetalleHorario({ horario, onCambio, onCerrar }) {
               </button>
             </div>
             {horario.conHistorial && <p className="panel-agenda__nota">Tiene reservas canceladas en su historial: se conserva y no se puede retirar desde aquí.</p>}
+            {otrosLugares.length > 0 && !horario.conHistorial && (
+              <div className="panel-agenda__mover">
+                <label htmlFor={`mover-${horario.id}`} className="campo__etiqueta">Pasar este horario a otro lugar</label>
+                <div className="panel-agenda__mover-fila">
+                  <select id={`mover-${horario.id}`} className="campo__control" value={destino} onChange={(e) => setDestino(e.target.value)} disabled={ocupado}>
+                    <option value="">Elige un lugar</option>
+                    {otrosLugares.map((l) => <option key={claveLugar(l.id)} value={claveLugar(l.id)}>{nombreLugar(l)}{l.direccion ? ` · ${l.direccion}` : ''}</option>)}
+                  </select>
+                  <button type="button" className="boton boton--secundario boton--compacto" disabled={ocupado || !destino} onClick={mover}>Mover</button>
+                </div>
+              </div>
+            )}
           </>
         )
       ) : (
@@ -146,18 +176,23 @@ export function ReservaFueraDelCalendario({ onCerrar }) {
 
 const cantidadHorarios = (n) => `${n} ${n === 1 ? 'horario' : 'horarios'}`;
 
+// Revisión del PO del 02-12-2026: los horarios terminan a más tardar a las 21:00.
+const HORA_MAXIMA = reglas.agenda.horaMaxima;
+
 function primerosCampos(inicial, ahora) {
   const hoy = ahora.slice(0, 10);
+  const maximo = aMinutos(HORA_MAXIMA);
   let fecha = inicial?.fecha ?? hoy;
   let horaInicio = inicial?.hora ?? '09:00';
   if (!inicial?.hora && fecha === hoy) {
     const siguienteMediaHora = (Math.floor(aMinutos(ahora.slice(11)) / 30) + 1) * 30;
-    if (siguienteMediaHora + 60 >= 24 * 60) fecha = sumarDias(hoy, 1);
+    // Si hoy ya no cabe una hora antes de las 21:00, se propone mañana.
+    if (siguienteMediaHora + 60 > maximo) fecha = sumarDias(hoy, 1);
     else horaInicio = aHora(Math.max(aMinutos(horaInicio), siguienteMediaHora));
   }
   return {
     fecha, horaInicio,
-    horaFin: aHora(Math.min(aMinutos(horaInicio) + (inicial?.hora ? 60 : 240), 23 * 60 + 59)),
+    horaFin: aHora(Math.min(aMinutos(horaInicio) + (inicial?.hora ? 60 : 240), maximo)),
     dividir: !inicial?.hora, duracion: 60,
   };
 }
@@ -167,6 +202,7 @@ function validarPublicacion(campos, ahora, hasta, bloqueado, cantidad) {
   if (!fechaValida(fecha) || fecha < ahora.slice(0, 10) || fecha > hasta) return 'Elige un día dentro de los próximos 12 meses.';
   if (bloqueado) return 'Este día está bloqueado. Elige otro día para publicar.';
   if (!horaInicio || !horaFin || horaInicio >= horaFin) return 'La hora de término debe ser posterior a la de inicio.';
+  if (horaFin > HORA_MAXIMA) return `Los horarios pueden terminar como máximo a las ${HORA_MAXIMA}.`;
   if (`${fecha}T${horaInicio}` <= ahora) return 'El horario debe comenzar más tarde, en hora de Chile.';
   if (!cantidad) return 'En ese rango no cabe un bloque completo de la duración elegida.';
   if (cantidad > serie.maxBloques) return `Puedes publicar hasta ${serie.maxBloques} horarios a la vez.`;
@@ -175,13 +211,23 @@ function validarPublicacion(campos, ahora, hasta, bloqueado, cantidad) {
 
 // Publicar horarios: uno solo o varios bloques de igual duración en el mismo día (POST /disponibilidades/serie).
 // onPrevia: avisa el día y las horas que se están por publicar, para marcarlos en el calendario (15-11-2026).
-export function PublicarHorarios({ inicial, ahora, datos, cargandoAgenda, errorAgenda, onDia, onPublicado, onCerrar, onPrevia, onRevisar }) {
+export function PublicarHorarios({ inicial, lugarInicial = null, ahora, datos, cargandoAgenda, errorAgenda, onDia, onPublicado, onCerrar, onPrevia, onRevisar }) {
   const [campos, setCampos] = useState(() => primerosCampos(inicial, ahora));
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const hoy = ahora.slice(0, 10);
   const hasta = sumarDias(hoy, 365);
   const { fecha, horaInicio, horaFin, dividir, duracion } = campos;
+  // SC-49: con varios lugares de atención se elige en cuál se publica (null = el principal). Revisión del 28-11-2026:
+  // antes partía en el principal y era fácil publicar ahí sin querer; ahora hay que elegirlo (salvo que el calendario ya
+  // esté mostrando un solo lugar) y el resumen dice dónde quedarán las horas.
+  const lugares = datos?.lugares ?? [];
+  const variosLugares = lugares.length > 1;
+  const [eleccionLugar, setLugar] = useState(lugarInicial);
+  const lugar = variosLugares ? eleccionLugar : 'principal';
+  const ubicacionId = !lugar || lugar === 'principal' ? null : Number(lugar);
+  const lugarElegido = variosLugares && lugar ? lugares.find((l) => claveLugar(l.id) === lugar) : null;
+  const faltaLugar = variosLugares && !lugarElegido;
   const conoceDia = datos && fecha >= datos.desde && fecha <= datos.hasta;
   const bloqueado = conoceDia && datos.bloqueos.some((b) => b.fechaInicio <= fecha && fecha <= b.fechaFin);
   const bloques = useMemo(() => bloquesPrevistos(campos), [campos]);
@@ -211,13 +257,14 @@ export function PublicarHorarios({ inicial, ahora, datos, cargandoAgenda, errorA
   async function publicar(evento) {
     evento.preventDefault();
     if (ocupado || !disponibles) return;
+    if (faltaLugar) { setError('Elige dónde atenderás estas horas.'); return; }
     const vigente = validarPublicacion(campos, ahoraChile(), hasta, bloqueado, bloques.length);
     if (vigente) { setError(vigente); return; }
     setOcupado(true);
     setError('');
     try {
       if (dividir) {
-        const r = await solicitar('/disponibilidades/serie', { metodo: 'POST', cuerpo: { fecha, horaInicio, horaFin, duracion } });
+        const r = await solicitar('/disponibilidades/serie', { metodo: 'POST', cuerpo: { fecha, horaInicio, horaFin, duracion, ubicacionId } });
         if (!r.horarios.length) {
           setError('Los horarios coinciden con otros que ya están publicados. Ajusta el rango e inténtalo de nuevo.');
           onRevisar(fecha);
@@ -226,7 +273,7 @@ export function PublicarHorarios({ inicial, ahora, datos, cargandoAgenda, errorA
         const omitidos = r.omitidos.length ? ` ${cantidadHorarios(r.omitidos.length)} con cruce: ${r.omitidos.map((b) => `${b.horaInicio}–${b.horaFin}`).join(', ')}.` : '';
         onPublicado(`Publicaste ${cantidadHorarios(r.horarios.length)} el ${diaLargo(fecha)}.${omitidos}`, fecha);
       } else {
-        await solicitar('/disponibilidades', { metodo: 'POST', cuerpo: { fecha, horaInicio, horaFin } });
+        await solicitar('/disponibilidades', { metodo: 'POST', cuerpo: { fecha, horaInicio, horaFin, ubicacionId } });
         onPublicado(`Publicaste el horario del ${diaLargo(fecha)}, ${horaInicio} – ${horaFin}.`, fecha);
       }
     } catch (e) {
@@ -241,6 +288,25 @@ export function PublicarHorarios({ inicial, ahora, datos, cargandoAgenda, errorA
     <Panel id="publicar-horarios" titulo="Publicar horarios" onCerrar={onCerrar} ocupado={ocupado}>
       <form className="formulario-agenda" onSubmit={publicar} noValidate>
         <fieldset className="publicar-horarios__campos" disabled={ocupado}>
+          {variosLugares && (
+            <fieldset className="publicar-lugares" aria-describedby="ayuda-lugar-publicar">
+              <legend className="campo__etiqueta">¿Dónde atenderás estas horas?</legend>
+              {lugares.map((l, indice) => {
+                const clave = claveLugar(l.id);
+                return (
+                  <label key={clave} className="publicar-lugar" data-lugar={indice}>
+                    <input type="radio" name="lugar-publicar" value={clave} checked={lugar === clave} onChange={() => { setError(''); setLugar(clave); }} />
+                    <span className="publicar-lugar__muestra" aria-hidden="true" />
+                    <span className="publicar-lugar__texto">
+                      <strong>{nombreLugar(l)}</strong>
+                      <span>{[l.direccion, l.comuna].filter(Boolean).join(', ')}</span>
+                    </span>
+                  </label>
+                );
+              })}
+              <span id="ayuda-lugar-publicar" className="campo__ayuda">Tus horarios no pueden chocar entre lugares: un bloque ocupado en otro lugar aparece como cruce.</span>
+            </fieldset>
+          )}
           <label className="campo">
             <span className="campo__etiqueta">Día</span>
             <input className="campo__control" type="date" required min={hoy} max={hasta} value={fecha} onChange={(e) => cambiar({ fecha: e.target.value })} />
@@ -248,11 +314,11 @@ export function PublicarHorarios({ inicial, ahora, datos, cargandoAgenda, errorA
           <div className="formulario-agenda__horas">
             <label className="campo">
               <span className="campo__etiqueta">Desde</span>
-              <input className="campo__control" type="time" required value={horaInicio} onChange={(e) => cambiar({ horaInicio: e.target.value })} />
+              <input className="campo__control" type="time" required max={HORA_MAXIMA} value={horaInicio} onChange={(e) => cambiar({ horaInicio: e.target.value })} />
             </label>
             <label className="campo">
               <span className="campo__etiqueta">Hasta</span>
-              <input className="campo__control" type="time" required value={horaFin} onChange={(e) => cambiar({ horaFin: e.target.value })} />
+              <input className="campo__control" type="time" required max={HORA_MAXIMA} value={horaFin} onChange={(e) => cambiar({ horaFin: e.target.value })} />
             </label>
           </div>
           <label className="interruptor">
@@ -282,7 +348,7 @@ export function PublicarHorarios({ inicial, ahora, datos, cargandoAgenda, errorA
               {!cargandoAgenda && <button type="button" className="boton-texto" onClick={() => onRevisar(fecha)}>Comprobar disponibilidad</button>}
             </>
           ) : (
-            <p aria-live="polite">{validacion || (disponibles ? `${cantidadHorarios(disponibles)} para publicar` : 'Todos los bloques coinciden con horarios publicados.')}</p>
+            <p aria-live="polite">{validacion || (disponibles ? `${cantidadHorarios(disponibles)} para publicar${lugarElegido ? ` en ${nombreLugar(lugarElegido)}` : ''}` : 'Todos los bloques coinciden con horarios publicados.')}</p>
           )}
           {conflictos > 0 && disponibles > 0 && <p className="publicar-horarios__cruces">{cantidadHorarios(conflictos)} con cruce en tu agenda.</p>}
           {resto > 0 && <p>Quedan {textoDuracion(resto)} fuera de los bloques completos.</p>}
@@ -293,8 +359,9 @@ export function PublicarHorarios({ inicial, ahora, datos, cargandoAgenda, errorA
             </details>
           )}
         </div>
+        {faltaLugar && !error && <p className="publicar-horarios__falta-lugar">Elige arriba dónde atenderás estas horas.</p>}
         <Alerta>{error}</Alerta>
-        <button className="boton boton--principal" disabled={ocupado || !disponibles}>
+        <button className="boton boton--principal" disabled={ocupado || !disponibles || faltaLugar}>
           {ocupado ? 'Publicando…' : disponibles > 1 ? `Publicar ${cantidadHorarios(disponibles)}` : 'Publicar horario'}
         </button>
       </form>
@@ -431,9 +498,9 @@ function ReservasDelDia({ datos, dia, onDia, onElegirHorario }) {
                     <span className="resumen-agenda__datos">
                       <span className={`estado-agenda estado-agenda--${visible}`}>{ESTADOS[visible]}</span>
                       {h.reserva.modalidad && <small>{MODALIDAD_CORTA[h.reserva.modalidad]}{h.reserva.primeraVisita ? ' · 1.ª visita' : ''}</small>}
+                      {h.reserva.asistenciaConfirmada && <small className="semana__asistencia"><Icono nombre="calendarioCheck" tamano={13} /> Asistirá</small>}
                     </span>
                   </span>
-                  <Icono nombre="chevronDerecha" tamano={16} className="resumen-agenda__flecha" />
                 </button>
               </li>
             );
@@ -460,7 +527,6 @@ export function ResumenAgenda({ datos, dia, onDia, onElegirHorario, conLista = t
               <li key={r.id}>
                 <button type="button" className="resumen-agenda__pendiente" onClick={() => onElegirPendiente(r)}>
                   <span><strong>{r.usuario.nombre}</strong><small>{diaCorto(r.horario.fecha)} · {r.horario.horaInicio}</small></span>
-                  <Icono nombre="flecha" tamano={16} />
                 </button>
               </li>
             ))}

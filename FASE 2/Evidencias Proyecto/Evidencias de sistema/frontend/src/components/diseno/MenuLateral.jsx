@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import Icono from '../Icono.jsx';
 import MarcaFitSearch from './MarcaFitSearch.jsx';
@@ -7,16 +7,22 @@ import MenuMas from './MenuMas.jsx';
 import AvatarNavegacion from './AvatarNavegacion.jsx';
 import { ESPACIOS } from './secciones.js';
 import useBloquearScroll from './useBloquearScroll.js';
-import useMenuDesplegable from './useMenuDesplegable.js';
 import { inicioDe } from '../../services/navegacion.js';
 import { useSesion } from '../../context/SesionContext.jsx';
 
-export default function MenuLateral({ abierto, onCerrar, espacio = 'usuario', tema, onTema, mostrarNotificaciones = true }) {
+export default function MenuLateral({ abierto, escritorio = false, onCerrar, espacio = 'usuario', tema, onTema, mostrarNotificaciones = true }) {
   const { secciones, menu } = ESPACIOS[espacio];
   const { sesion } = useSesion();
-  const { desplegado, propiedades } = useMenuDesplegable();
   const panel = useRef(null);
   const cerrar = useRef(null);
+  const [cursorDentro, setCursorDentro] = useState(false);
+  const desplegado = escritorio && cursorDentro;
+  const seguirCursor = ({ pointerType }) => setCursorDentro(escritorio && pointerType === 'mouse');
+  useEffect(() => {
+    const contraer = () => setCursorDentro(false);
+    window.addEventListener('resize', contraer);
+    return () => window.removeEventListener('resize', contraer);
+  }, []);
   useBloquearScroll(abierto);
   useEffect(() => {
     if (!abierto) return undefined;
@@ -57,8 +63,10 @@ export default function MenuLateral({ abierto, onCerrar, espacio = 'usuario', te
   const posicionAvisos = menuOrdenado.indexOf('mensajes');
   return <>
     <div className={`menu-lateral__fondo${abierto ? ' menu-lateral__fondo--visible' : ''}`} onClick={onCerrar} aria-hidden="true" />
-    <div ref={panel} role={abierto ? 'dialog' : undefined} aria-modal={abierto ? true : undefined} aria-label={abierto ? 'Navegación' : undefined} className={`navegacion-lateral${abierto ? ' navegacion-lateral--abierta' : ''}${desplegado ? ' navegacion-lateral--desplegada' : ''}`} {...propiedades}>
-      <nav id="menu-principal" className={`menu-lateral${abierto ? ' menu-lateral--abierto' : ''}${desplegado ? ' menu-lateral--desplegado' : ''}`} aria-label="Menú principal">
+    <div ref={panel} role={abierto ? 'dialog' : undefined} aria-modal={abierto ? true : undefined} aria-label={abierto ? 'Navegación' : undefined}
+      className={`navegacion-lateral${abierto ? ' navegacion-lateral--abierta' : ''}${desplegado ? ' navegacion-lateral--desplegada' : ''}`}
+      onPointerEnter={seguirCursor} onPointerMove={seguirCursor} onPointerLeave={() => setCursorDentro(false)}>
+      <nav id="menu-principal" className={`menu-lateral${abierto ? ' menu-lateral--abierto' : ''}`} aria-label="Menú principal">
         <div className="menu-lateral__cabecera">
           <Link to={inicioDe(sesion.usuario)} className="menu-lateral__marca" aria-label="FitSearch, ir al inicio desde el menú" onClick={onCerrar}><MarcaFitSearch /></Link>
           <button ref={cerrar} type="button" className="boton-icono" aria-label="Cerrar menú" onClick={onCerrar}><Icono nombre="cerrar" tamano={22} /></button>
@@ -67,7 +75,7 @@ export default function MenuLateral({ abierto, onCerrar, espacio = 'usuario', te
           {menuOrdenado.map((clave, indice) => {
             const { ruta, nombre, icono, proximamente } = secciones[clave];
             return <li key={clave}>
-              <NavLink to={ruta} className="menu-lateral__enlace" onClick={onCerrar}>
+              <NavLink to={ruta} className="menu-lateral__enlace" title={nombre} onClick={onCerrar}>
                 {({ isActive }) => <>{clave === 'perfil' ? <AvatarNavegacion /> : <Icono nombre={icono} tamano={26} activo={isActive} />}
                   <span className="menu-lateral__texto">{nombre}</span>
                   {proximamente && <span className="etiqueta-proximamente">Próximamente</span>}

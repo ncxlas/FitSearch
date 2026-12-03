@@ -97,7 +97,7 @@ export default function Perfil() {
           <p className="texto-secundario">Tu perfil fue creado correctamente. Ya puedes usar FitSearch con recomendaciones basadas en tus datos.</p>
           <TarjetaEstimacion kcal={datos.requerimientoCaloricoKcal} />
           <button type="button" className="boton boton--principal" onClick={() => setVista({ tipo: 'resumen' })}>
-            Ir a mi perfil <Icono nombre="flecha" tamano={18} />
+            Ir a mi perfil
           </button>
         </div>
       )}

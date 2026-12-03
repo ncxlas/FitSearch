@@ -35,9 +35,16 @@ test('sin sesión responde 401 y un profesional recibe 403', async () => {
 
 test('busca alimentos del catálogo con al menos 2 letras', async () => {
   modelo.buscarAlimentos.mockResolvedValue([ARROZ]);
+  // SC-49: cada alimento trae sus medidas caseras (del catálogo y las propias de la persona).
+  modelo.equivalencias.mockResolvedValue([{ alimentoId: 17, unidad: 'taza', gramos: '160.0' }]);
+  modelo.porcionesDe.mockResolvedValue([{ alimentoId: 17, unidad: 'plato', gramos: '180.0' }]);
   const res = await conSesion(request(app).get('/api/comidas/alimentos?q=arroz'));
   expect(res.status).toBe(200);
-  expect(res.body.alimentos).toEqual([{ id: 17, nombre: 'Arroz blanco cocido', calorias: 130, proteinasG: 2.7, carbohidratosG: 28.2, grasasG: 0.3 }]);
+  expect(res.body.alimentos).toEqual([{
+    id: 17, nombre: 'Arroz blanco cocido', calorias: 130, proteinasG: 2.7, carbohidratosG: 28.2, grasasG: 0.3,
+    medidas: { taza: { gramos: 160, origen: 'alimento' }, plato: { gramos: 180, origen: 'propia' } },
+  }]);
+  expect(modelo.porcionesDe).toHaveBeenCalledWith(1, [17]);
   expect(modelo.buscarAlimentos).toHaveBeenCalledWith(['arroz'], 12);
   const corta = await conSesion(request(app).get('/api/comidas/alimentos?q=a'));
   expect(corta.status).toBe(400);
@@ -68,6 +75,24 @@ test('valida momento, alimento, gramos y fecha', async () => {
   modelo.obtenerAlimento.mockResolvedValue(null);
   expect((await enviar({ momento: 'cena', alimentoId: 99, gramos: 100 })).status).toBe(404);
   expect(modelo.crear).not.toHaveBeenCalled();
+});
+
+// SC-49: anotar por unidad casera en vez de gramos.
+test('registra por unidad casera: la cantidad reemplaza a los gramos y se validan unidad, cantidad y medida', async () => {
+  const enviar = (cuerpo) => conSesion(request(app).post('/api/comidas')).send(cuerpo);
+  modelo.obtenerAlimento.mockResolvedValue(ARROZ);
+  modelo.equivalencias.mockResolvedValue([{ alimentoId: 17, unidad: 'plato', gramos: '200.0' }]);
+  modelo.porcionesDe.mockResolvedValue([]);
+  let res = await enviar({ momento: 'almuerzo', alimentoId: 17, unidad: 'plato', cantidad: '1' });
+  expect(res.status).toBe(201);
+  expect(res.body.registro).toMatchObject({ gramos: 200, unidad: 'plato', cantidad: 1, calorias: 260 });
+  res = await enviar({ momento: 'almuerzo', alimentoId: 17, unidad: 'olla', cantidad: 1 });
+  expect(res.status).toBe(400);
+  expect(res.body.detalles).toEqual({ unidad: 'Elige una unidad de la lista' });
+  res = await enviar({ momento: 'almuerzo', alimentoId: 17, unidad: 'taza' });
+  expect(res.body.detalles).toEqual({ cantidad: 'Indica una cantidad entre 0.25 y 2000' });
+  res = await enviar({ momento: 'almuerzo', alimentoId: 17, unidad: 'taza', cantidad: 1, gramosPorUnidad: 0, recordar: 'si' });
+  expect(Object.keys(res.body.detalles).sort()).toEqual(['gramosPorUnidad', 'recordar']);
 });
 
 test('el resumen del día trae objetivo, consumo y los cinco momentos; acepta días pasados', async () => {

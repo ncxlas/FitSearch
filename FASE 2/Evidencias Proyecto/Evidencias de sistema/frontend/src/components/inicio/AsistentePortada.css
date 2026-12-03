@@ -1,0 +1,63 @@
+.portada__asistente h2 {
+  margin: 0; font-size: clamp(2rem, 3.6vw, 3.1rem); line-height: 1.08; letter-spacing: -0.04em; color: var(--p-texto); text-wrap: balance;
+}
+/* La segunda idea del título se distingue por el peso, no por otro color en cada sección. */
+.portada__asistente h2 span { color: var(--p-texto-tenue); font-weight: 500; }
+
+/* Asistente: una conversación de ejemplo en vez de otra lista de beneficios. */
+.portada__asistente { display: grid; gap: 2.5rem; align-items: center; padding-block: 4rem; }
+.portada__asistente-texto > p:not(.portada__asistente-nota) { max-width: 34rem; margin: 1.1rem 0 1.75rem; color: var(--p-texto-suave); font-size: 1.0625rem; line-height: 1.7; }
+.portada__asistente-texto .boton { width: fit-content; min-width: 0; min-height: 3.25rem; padding-inline: 1.5rem; border-radius: 999px; font-size: 1rem; }
+.portada__asistente-nota { margin: 1rem 0 0; color: var(--p-texto-tenue); font-size: 0.875rem; }
+.portada__conversacion {
+  display: grid; gap: 0.85rem; margin: 0; padding: 1.25rem; border-radius: 24px; color: #1c2b39; background: #f7fafc;
+  box-shadow: 0 2px 6px rgb(0 10 18 / 25%), 0 40px 70px -35px rgb(0 10 18 / 80%);
+}
+.portada__conversacion figcaption {
+  display: flex; align-items: center; gap: 0.6rem; padding-bottom: 0.85rem; border-bottom: 1px solid #e3eaf0;
+  color: #0b4f80; font-size: 0.9375rem; font-weight: 600;
+}
+.portada__conversacion-avatar { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; color: #fff; background: #0b4f80; }
+.portada__conversacion-ejemplo { margin-left: auto; padding: 0.15rem 0.65rem; border-radius: 999px; color: #4d5e6f; background: #e9eff4; font-size: 0.75rem; font-weight: 600; }
+.portada__mensaje { max-width: 88%; margin: 0; padding: 0.8rem 1rem; border-radius: 18px; font-size: 0.9375rem; line-height: 1.55; }
+.portada__mensaje--persona { justify-self: end; color: #fff; background: #0b4f80; border-bottom-right-radius: 6px; }
+.portada__mensaje--asistente { justify-self: start; color: #1c2b39; background: #fff; border: 1px solid #e3eaf0; border-bottom-left-radius: 6px; }
+.portada__mensaje--asistente p { margin: 0; }
+.portada__mensaje-tarjeta {
+  display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; padding: 0.65rem 0.8rem; border-radius: 12px;
+  color: #0b4f80; background: #e6f0f8; font-size: 0.875rem; font-weight: 600; text-decoration: none;
+}
+.portada__mensaje--asistente > .portada__mensaje-tarjeta:first-child { margin-top: 0; }
+/* Cuando la respuesta es solo la confirmación, la burbuja no envuelve otra tarjeta. */
+.portada__mensaje--asistente:has(> .portada__mensaje-tarjeta:only-child) { padding: 0; border: 0; background: none; }
+.portada__mensaje-tarjeta--comida { color: #1b6b46; background: #e7f5ee; }
+.portada__conversacion a.portada__mensaje-tarjeta > .icono:last-child { margin-left: auto; }
+.portada__conversacion a.portada__mensaje-tarjeta:focus-visible { outline-color: #1565a0; }
+@media (hover: hover) and (pointer: fine) {
+  .portada__conversacion a.portada__mensaje-tarjeta:hover { background: #d8e8f5; text-decoration: none; }
+}
+
+/* Escena del asistente: los mensajes llegan en orden, como en una conversación real. Solo se ocultan antes de
+   aparecer cuando useAnimacionesScroll marca la portada con data-escenas-listas (hay movimiento y observador). */
+[data-escenas-listas] .portada__conversacion:not([data-en-vista]) > .portada__mensaje { opacity: 0; }
+.portada__conversacion[data-en-vista] > .portada__mensaje { animation: mensaje-llega 520ms var(--curva-salida) 150ms both; }
+.portada__conversacion[data-en-vista] > .portada__mensaje:nth-child(3) { animation-delay: 900ms; }
+.portada__conversacion[data-en-vista] > .portada__mensaje:nth-child(4) { animation-delay: 1900ms; }
+.portada__conversacion[data-en-vista] > .portada__mensaje:nth-child(5) { animation-delay: 2700ms; }
+.portada__mensaje--persona { transform-origin: right bottom; }
+.portada__mensaje--asistente { transform-origin: left bottom; }
+.portada__conversacion[data-en-vista] .portada__mensaje-tarjeta--comida .icono { animation: check-aparece 420ms var(--curva-salida) 3000ms both; }
+@keyframes mensaje-llega {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+}
+@keyframes check-aparece {
+  from { opacity: 0; transform: scale(0.7); }
+}
+
+@media (min-width: 64rem) {
+  .portada__asistente { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: clamp(2rem, 4vw, 5rem); padding-block: 5rem; }
+  .portada__conversacion { padding: 1.5rem; }
+}
+@media (max-width: 639px) {
+  .portada__mensaje { max-width: 94%; }
+}

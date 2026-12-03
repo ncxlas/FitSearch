@@ -3,13 +3,16 @@ import { useSesion } from '../../context/SesionContext.jsx';
 import { iniciales, primerNombre } from '../../services/formato.js';
 import { useFotoCuenta } from '../../services/fotoCuenta.js';
 import Icono from '../Icono.jsx';
+import usePreguntarAlSalir from '../cuenta/usePreguntarAlSalir.jsx';
 import useDesplegable from './useDesplegable.js';
 
 // "Hola, {nombre}" y el avatar abren el menú de la cuenta: su perfil (el del usuario o el profesional) y Cerrar sesión.
 // No hay pantalla de configuración todavía, por eso no se ofrece. El administrador no tiene perfil propio: su menú dice
 // que la cuenta es de administrador (11-11-2026).
 export default function MenuUsuario() {
-  const { sesion, cerrarSesion } = useSesion();
+  const { sesion } = useSesion();
+  // Con otras cuentas iniciadas, «Cerrar sesión» primero pregunta con cuál seguir (SC-49, 28-11-2026).
+  const [salir, ventanaSalir] = usePreguntarAlSalir();
   const { abierto, setAbierto, contenedor, boton } = useDesplegable();
   const { id, nombre, correo, rol } = sesion.usuario;
   const administrador = rol === 'administrador';
@@ -43,11 +46,12 @@ export default function MenuUsuario() {
               <Icono nombre="usuario" tamano={18} /> {perfil.nombre}
             </Link>
           )}
-          <button type="button" className="desplegable__opcion" onClick={cerrarSesion}>
+          <button type="button" className="desplegable__opcion" onClick={() => { setAbierto(false); salir(); }}>
             <Icono nombre="salir" tamano={18} /> Cerrar sesión
           </button>
         </div>
       )}
+      {ventanaSalir}
     </div>
   );
 }

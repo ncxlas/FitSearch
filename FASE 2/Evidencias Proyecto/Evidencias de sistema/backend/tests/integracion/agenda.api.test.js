@@ -55,3 +55,14 @@ test('reserva por ID de bloque y rechaza IDs inválidos antes del servicio', asy
       .status,
   ).toBe(400);
 });
+
+// SC-49 (feedback de usuaria): confirmar la asistencia es solo de la persona y usa la cuenta autenticada.
+test('confirmar la asistencia exige rol usuario, un ID válido y usa la cuenta de la sesión', async () => {
+  servicio.confirmarAsistencia.mockResolvedValue({ reserva: { id: 3, asistenciaConfirmada: '2026-11-27T15:00:00.000Z' } });
+  const res = await api('usuario', 'post', '/reservas/3/asistencia', { usuarioId: 99 });
+  expect(res.status).toBe(200);
+  expect(servicio.confirmarAsistencia).toHaveBeenCalledWith(expect.objectContaining({ id: 7, rol: 'usuario' }), 3);
+  expect((await api('profesional', 'post', '/reservas/3/asistencia')).status).toBe(403);
+  expect((await api('usuario', 'post', '/reservas/abc/asistencia')).status).toBe(400);
+  expect((await request(app).post('/api/reservas/3/asistencia')).status).toBe(401);
+});

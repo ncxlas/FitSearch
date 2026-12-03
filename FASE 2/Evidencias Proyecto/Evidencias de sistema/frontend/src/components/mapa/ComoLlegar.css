@@ -1,0 +1,30 @@
+/* «Cómo llegar» dentro de FitSearch (revisión del PO del 01-12-2026): panel de la ruta bajo el mapa. */
+.ruta {
+  display: grid; gap: 0.75rem; margin-top: 0.85rem; padding: 0.9rem 1rem; border-radius: 14px;
+  border: 1px solid light-dark(#cfe0ee, var(--color-borde)); background: light-dark(#f5f9fd, var(--color-superficie-suave));
+}
+.ruta__cabecera { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.ruta__cabecera h3 { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 1rem; color: var(--color-primario-oscuro); overflow-wrap: anywhere; }
+.ruta__cabecera h3 .icono { flex: none; color: var(--color-primario-vivo, #1a73e8); }
+.ruta__quitar { flex: none; }
+.ruta__modos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ruta__modos .segmentos__opcion { display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; }
+.ruta__estado { margin: 0; font-size: 0.88rem; color: var(--color-texto-secundario); }
+.ruta__error { display: grid; gap: 0.5rem; justify-items: start; }
+.ruta__resumen { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; margin: 0; }
+.ruta__resumen strong { font-size: 1.5rem; line-height: 1.1; color: var(--color-exito); }
+.ruta__resumen span { font-size: 0.92rem; font-weight: 600; color: var(--color-texto); }
+.ruta__resumen .ruta__modo { font-weight: 400; color: var(--color-texto-secundario); }
+.ruta__pasos summary { cursor: pointer; font-size: 0.88rem; font-weight: 600; color: var(--color-primario); }
+.ruta__pasos ol { display: grid; gap: 0.1rem; margin: 0.5rem 0 0; padding-left: 1.25rem; font-size: 0.86rem; }
+.ruta__pasos li { padding: 0.3rem 0; border-bottom: 1px solid var(--color-borde); }
+.ruta__pasos li:last-child { border-bottom: 0; }
+.ruta__pasos li > span { display: block; }
+.ruta__pasos li > small { color: var(--color-texto-secundario); }
+.ruta__nota { margin: 0; font-size: 0.75rem; color: var(--color-texto-secundario); }
+
+/* Punto de partida de la ruta en el mapa: un círculo azul con borde blanco, como el «estás aquí» de los mapas. */
+.marcador-origen {
+  width: 18px; height: 18px; border-radius: 50%; border: 3px solid #fff; background: #1a73e8;
+  box-shadow: 0 0 0 6px rgb(26 115 232 / 25%), 0 1px 4px rgb(6 38 63 / 40%);
+}

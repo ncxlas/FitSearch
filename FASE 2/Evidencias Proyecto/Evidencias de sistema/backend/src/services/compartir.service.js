@@ -125,7 +125,9 @@ async function seccionSalud(usuarioId) {
   if (!s) return null;
   const etiquetas = (lista, valores) => (Array.isArray(valores) ? valores.map((v) => etiqueta(lista, v)) : []);
   return {
-    condiciones: etiquetas(reglasSalud.condicionesMedicas, s.condicionesMedicas),
+    // SC-49: «Otra» se muestra con lo que escribió la persona.
+    condiciones: etiquetas(reglasSalud.condicionesMedicas, s.condicionesMedicas)
+      .map((nombre, i) => (s.condicionesMedicas[i] === 'otra' && s.condicionOtra ? `Otra: ${s.condicionOtra}` : nombre)),
     tomaMedicamentos: s.tomaMedicamentos,
     medicamentos: etiquetas(reglasSalud.medicamentos, s.medicamentos),
     alergias: etiquetas(reglasSalud.alergias, s.alergias),

@@ -31,4 +31,18 @@ function atencionPedida(textos) {
   return { modalidad, criterio: criterio === 'cercania' && modalidad === 'online' ? null : criterio };
 }
 
-module.exports = { atencionPedida };
+// Revisión del PO del 01-12-2026: la persona pide que le recomienden un gimnasio («¿qué gimnasio me recomiendas?», «busco
+// un gym cerca», «gimnasios abiertos ahora», «¿dónde puedo hacer crossfit?»). Respaldo por si el modelo no marca la línea
+// GIMNASIOS; no se activa cuando solo pregunta qué hacer en el gimnasio («una rutina para el gimnasio»).
+const GIMNASIO = '(gimnasios?|gyms?)';
+const PIDE_GIMNASIO = [
+  new RegExp(`\\b(recomiend\\w*|recomendar\\w*|busc\\w*|necesit\\w*|quiero|quisiera|conoce\\w*|hay|sabes de|algun\\w*|un buen|mejor(es)?|que|cual(es)?|donde (hay|queda|encuentro|puedo encontrar))\\s+(\\S+\\s+){0,2}${GIMNASIO}\\b`),
+  new RegExp(`\\b${GIMNASIO}\\s+(\\S+\\s+){0,2}(cerca|cercanos?|abiertos?|baratos?|economicos?|recomendados?|buenos?|bien evaluados?)\\b`),
+  /\bdonde (puedo |podria )?(entrenar|hacer pesas|hacer crossfit|practicar (boxeo|muay thai|kickboxing)|hacer (boxeo|kickboxing|muay thai|crossfit))\b/,
+];
+const pideGimnasios = (texto) => {
+  const normalizado = sinTildes(texto ?? '');
+  return PIDE_GIMNASIO.some((patron) => patron.test(normalizado));
+};
+
+module.exports = { atencionPedida, pideGimnasios };

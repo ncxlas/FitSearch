@@ -227,8 +227,29 @@ async function recordatorio(r) {
     intro: `Te recordamos tu cita con **${nombreProfesional}**.`,
     seccion: { titulo: 'Detalle de tu cita' },
     detalles: detalleCita(r, { persona: profesionalDe(r), estado: { clave: 'confirmada', texto: 'Confirmada' } }),
-    pasos: { titulo: '¿No puedes asistir?', texto: 'Cancélala en Mis citas para que otra persona pueda tomar la hora.' },
-    accion: { texto: 'Ver mis citas', ruta: '/citas', icono: 'calendario' },
+    // SC-49: el recordatorio invita a confirmar la asistencia; quien no puede ir, cancela en Mis citas.
+    pasos: { titulo: '¿Vas a asistir?', texto: 'Confírmalo con el botón para que tu profesional lo sepa. Si no puedes ir, cancela la cita en Mis citas para que otra persona pueda tomar la hora.' },
+    accion: { texto: 'Confirmar mi asistencia', ruta: `/citas?grupo=confirmar&reserva=${r.id}`, icono: 'calendario' },
+  });
+}
+
+// SC-49: la persona confirmó que asistirá. Se avisa al profesional si mantiene los avisos por correo (FS-HU-29).
+async function asistenciaConfirmada(reservaId) {
+  const r = await modelo.datosReserva(reservaId);
+  const { profesional } = r?.disponibilidad || {};
+  if (!r || r.estado !== 'confirmada' || !profesional.avisosCorreo || !profesional.usuario.activo) return;
+  const cliente = r.usuario.nombre;
+  await correo.enviarAviso({
+    para: profesional.usuario.correo,
+    nombre: primerNombre(profesional.usuario.nombre),
+    asunto: `FitSearch | ${primerNombre(cliente)} confirmó su asistencia`,
+    icono: 'confirmada',
+    titulo: 'Asistencia confirmada',
+    intro: `**${cliente}** confirmó que asistirá a su cita contigo.`,
+    seccion: { titulo: 'Detalle de la cita' },
+    detalles: detalleCita(r, { persona: { etiqueta: 'Persona', valor: cliente }, tipo: true, estado: { clave: 'confirmada', texto: 'Confirmada · asistencia confirmada' } }),
+    pasos: { titulo: '¿Qué debes hacer?', texto: 'Nada: la cita sigue en tu agenda, ahora marcada con la asistencia confirmada.' },
+    accion: { texto: 'Ver mi agenda', ruta: '/profesional/agenda', icono: 'calendario' },
   });
 }
 
@@ -269,7 +290,8 @@ const enSegundoPlano = (evento, tarea) => { Promise.resolve().then(tarea).catch(
 
 module.exports = {
   cuando,
-  reservaCreada, reservaCambiada, horaLiberada, recordatorio, cuentaEliminada, mensajeNuevo,
+  reservaCreada, reservaCambiada, horaLiberada, recordatorio, cuentaEliminada, mensajeNuevo, asistenciaConfirmada,
+  avisarAsistenciaConfirmada: (id) => enSegundoPlano('asistencia confirmada', () => asistenciaConfirmada(id)),
   avisarMensajeNuevo: (usuarioId, mensajeId) => enSegundoPlano('mensaje nuevo', () => mensajeNuevo(usuarioId, mensajeId)),
   avisarCuentaEliminada: (id, datos) => enSegundoPlano('cuenta eliminada', () => cuentaEliminada(id, datos)),
   avisarReservaCreada: (id) => enSegundoPlano('reserva nueva', () => reservaCreada(id)),

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Icono from '../Icono.jsx';
-import { aHora, aMinutos, describirHorario, diaLargo, diasDeSemana, ESTADOS, estadoVisible } from './semana.js';
+import { aHora, aMinutos, describirHorario, diaLargo, diasDeSemana, ESTADOS, estadoVisible, lugarDe } from './semana.js';
 import './CalendarioSemana.css';
 
 // Alto de una hora en la semana (15-11-2026): se ajusta para que el día completo quepa en la pantalla, entre un mínimo
@@ -128,15 +128,18 @@ function VistaSemana({ datos, rango, ahora, dia, onDia, seleccionId, onElegirHor
           return (
             // El clic en un espacio vacío es un atajo del mouse; con teclado se usa «Publicar horarios».
             <div key={d.fecha} className={clases} onClick={(evento) => elegirHueco(evento, d.fecha)}>
-              {datos.horarios.filter((h) => h.fecha === d.fecha).map((h) => {
-                const duracion = aMinutos(h.horaFin) - aMinutos(h.horaInicio);
+              {/* Lo que pasa de la hora máxima (horarios antiguos) no se dibuja fuera de la semana: se recorta o se avisa arriba. */}
+              {datos.horarios.filter((h) => h.fecha === d.fecha && aMinutos(h.horaInicio) < rango.fin).map((h) => {
+                const duracion = Math.min(aMinutos(h.horaFin), rango.fin) - aMinutos(h.horaInicio);
                 const alto = (altoHora * duracion) / 60;
                 const visible = estadoVisible(h);
                 const clasesHorario = ['horario', `horario--${visible}`, alto < BLOQUE_MINI ? 'horario--mini' : alto < BLOQUE_CORTO && 'horario--corto',
                   h.id === seleccionId && 'horario--elegido'].filter(Boolean).join(' ');
+                const lugar = lugarDe(datos.lugares, h);
                 return (
-                  <button key={h.id} type="button" className={clasesHorario} aria-pressed={h.id === seleccionId} aria-label={describirHorario(h)}
-                    title={`${h.horaInicio}–${h.horaFin} · ${h.reserva ? `${h.reserva.usuario.nombre} · ` : ''}${ESTADOS[visible]}`}
+                  <button key={h.id} type="button" className={clasesHorario} aria-pressed={h.id === seleccionId} aria-label={describirHorario(h, lugar)}
+                    data-lugar={lugar?.indice}
+                    title={`${h.horaInicio}–${h.horaFin} · ${h.reserva ? `${h.reserva.usuario.nombre} · ` : ''}${ESTADOS[visible]}${lugar ? ` · ${lugar.nombre}` : ''}`}
                     style={{ top: posicion(aMinutos(h.horaInicio)), height: `calc(var(--alto-hora) * ${duracion / 60} - 2px)` }}
                     onClick={() => onElegirHorario(h)}>
                     <span className="horario__hora">{h.horaInicio}</span>
@@ -198,14 +201,15 @@ function VistaDia({ datos, ahora, dia, onDia, seleccionId, onElegirHorario }) {
         <ol className="semana-dia__lista">
           {delDia.map((h) => {
             const visible = estadoVisible(h);
+            const lugar = lugarDe(datos.lugares, h);
             return (
               <li key={h.id}>
-                <button type="button" aria-pressed={h.id === seleccionId} aria-label={describirHorario(h)} onClick={() => onElegirHorario(h)}
+                <button type="button" aria-pressed={h.id === seleccionId} aria-label={describirHorario(h, lugar)} onClick={() => onElegirHorario(h)} data-lugar={lugar?.indice}
                   className={['semana-dia__horario', `horario--${visible}`, h.id === seleccionId && 'horario--elegido'].filter(Boolean).join(' ')}>
                   <time className="semana-dia__hora">{h.horaInicio}<small>{h.horaFin}</small></time>
                   <span className="semana-dia__quien">
                     <strong>{h.reserva ? h.reserva.usuario.nombre : 'Horario libre'}</strong>
-                    <span>{ESTADOS[visible]}{h.reserva?.modalidad === 'online' ? ' · Online' : ''}{h.reserva?.primeraVisita ? ' · Primera visita' : ''}</span>
+                    <span>{ESTADOS[visible]}{h.reserva?.modalidad === 'online' ? ' · Online' : ''}{h.reserva?.primeraVisita ? ' · Primera visita' : ''}{lugar ? ` · ${lugar.nombre}` : ''}</span>
                   </span>
                   <Icono nombre="chevron" tamano={18} className="semana-dia__flecha" />
                 </button>

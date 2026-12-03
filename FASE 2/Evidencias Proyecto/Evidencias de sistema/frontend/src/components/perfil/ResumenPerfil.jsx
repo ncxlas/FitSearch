@@ -5,7 +5,9 @@ import {
 import { TarjetaEstimacion } from './piezas.jsx';
 
 const numero = (valor, unidad) => (valor === null ? '—' : `${valor.toLocaleString('es-CL')} ${unidad}`);
-const listado = (opciones, valores) => (valores.length ? valores.map((valor) => etiquetaDe(opciones, valor)).join(', ') : '—');
+// «Otra» se muestra con lo que escribió la persona (SC-49).
+const listado = (opciones, valores, { otra } = {}) => (valores.length
+  ? valores.map((valor) => (valor === 'otra' && otra ? `Otra (${otra})` : etiquetaDe(opciones, valor))).join(', ') : '—');
 const iniciales = (nombre) => nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((parte) => parte[0].toUpperCase()).join('');
 
 function TarjetaResumen({ titulo, icono, paso, onEditar, filas, pie }) {
@@ -52,7 +54,7 @@ export default function ResumenPerfil({ datos, aviso, onEditar }) {
           ['Horas de sueño', etiquetaDe(opcionesSueno, objetivos.horasSueno)],
         ]} />
         <TarjetaResumen titulo="Información de salud" icono="corazon" paso={2} onEditar={onEditar} filas={[
-          ['Condiciones médicas', listado(catalogoSalud.condicionesMedicas, salud?.condicionesMedicas ?? [])],
+          ['Condiciones médicas', listado(catalogoSalud.condicionesMedicas, salud?.condicionesMedicas ?? [], { otra: salud?.condicionOtra })],
           ['Medicamentos', salud?.tomaMedicamentos ? listado(catalogoSalud.medicamentos, salud.medicamentos) : 'No toma medicamentos'],
           ['Alergias', listado(catalogoSalud.alergias, salud?.alergias ?? [])],
         ]} pie={<p className="nota-privacidad nota-privacidad--compacta"><Icono nombre="candadoCerrado" tamano={16} /> Solo tú puedes ver esta información.</p>} />

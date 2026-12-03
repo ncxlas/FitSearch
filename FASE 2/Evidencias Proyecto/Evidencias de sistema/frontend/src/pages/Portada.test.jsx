@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import { listado, llamadasA, parametrosDe, PERFIL_COMPLETO, renderizarApp, respuestaPerfil, SESION, simularApi } from '../tests/utilidades.jsx';
 
-const TITULO = { level: 1, name: /Tu bienestar,\s*a tu ritmo\./ };
+const TITULO = { level: 1, name: 'FitSearch: salud, deporte y bienestar en Chile' };
 const API_CON_SESION = {
   '/api/auth/logout': () => [204],
   '/api/perfil': respuestaPerfil(PERFIL_COMPLETO),
@@ -16,16 +16,11 @@ describe('Portada pública de FitSearch (FS-HU-20, solo para invitados)', () => 
     renderizarApp();
 
     expect(screen.getByRole('heading', TITULO)).toBeInTheDocument();
-    for (const oferta of ['Profesionales', 'Centros de salud', 'Gimnasios', 'Comidas', 'Asistente IA']) {
-      expect(screen.getByRole('heading', { level: 3, name: oferta })).toBeInTheDocument();
-    }
-    // Las cinco herramientas están disponibles: desde FS-HU-25 también los centros de salud y los gimnasios.
-    expect(screen.queryByText('Próximamente')).not.toBeInTheDocument();
-    expect(screen.queryByText('Farmacias')).not.toBeInTheDocument();
-    expect(screen.getAllByText('Disponible')).toHaveLength(5);
-    expect(screen.getAllByRole('link', { name: /Registrarse/ }).length).toBeGreaterThan(0);
+    expect(screen.getByRole('region', { name: 'FitSearch por dentro' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Registrarse' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Menú principal' })).not.toBeInTheDocument();
     // FS-HU-30: el buscador ofrece las especialidades activas del catálogo, que no requiere sesión.
+    await userEvent.click(screen.getByText('Buscar por especialidad y comuna', { selector: 'summary' }));
     expect(await screen.findByRole('option', { name: 'Psicología deportiva' })).toBeInTheDocument();
     // En desarrollo, StrictMode repite el efecto: puede pedirlo dos veces, pero nunca otra ruta ni con sesión.
     expect(new Set(fetch.mock.calls.map(([url]) => url))).toEqual(new Set(['/api/especialidades']));
@@ -40,6 +35,7 @@ describe('Portada pública de FitSearch (FS-HU-20, solo para invitados)', () => 
       '/api/profesionales/filtros': { especialidades: ['Nutrición'], comunas: ['Ñuñoa'] },
     });
     renderizarApp('/');
+    await userEvent.click(screen.getByText('Buscar por especialidad y comuna', { selector: 'summary' }));
     await screen.findByRole('option', { name: 'Nutrición' });
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Especialidad' }), 'Nutrición');
     await userEvent.type(screen.getByRole('textbox', { name: 'Comuna' }), '  Ñuñoa  ');
@@ -54,7 +50,7 @@ describe('Portada pública de FitSearch (FS-HU-20, solo para invitados)', () => 
     expect(parametrosDe(llamadasA(fetch, '/api/profesionales?')[0][0])).toMatchObject({ especialidad: 'Nutrición', comuna: 'Ñuñoa' });
   });
 
-  test('cada herramienta disponible lleva a su sección; Comidas vuelve a Comidas después de iniciar sesión', async () => {
+  test('la ruta directa a Comidas se recupera después de iniciar sesión', async () => {
     const fetch = simularApi({
       ...API_CON_SESION,
       '/api/auth/login': SESION,
@@ -65,15 +61,7 @@ describe('Portada pública de FitSearch (FS-HU-20, solo para invitados)', () => 
         consumo: { calorias: 0, proteinasG: 0, carbohidratosG: 0, grasasG: 0 },
       },
     });
-    renderizarApp('/');
-    const destinoDe = (nombre) => screen.getByRole('heading', { level: 3, name: nombre }).closest('article').querySelector('a')?.getAttribute('href');
-    expect(destinoDe('Profesionales')).toBe('/profesionales');
-    expect(destinoDe('Comidas')).toBe('/comidas');
-    expect(destinoDe('Asistente IA')).toBe('/asistente');
-    expect(destinoDe('Centros de salud')).toBe('/centros-salud');
-    expect(destinoDe('Gimnasios')).toBe('/gimnasios');
-
-    await userEvent.click(screen.getByRole('heading', { level: 3, name: 'Comidas' }).closest('article').querySelector('a'));
+    renderizarApp('/comidas');
     expect(screen.getByRole('heading', { name: 'Inicia sesión' })).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Correo electrónico'), 'ana@correo.cl');
     await userEvent.type(screen.getByLabelText('Contraseña'), 'ClaveSegura123');
@@ -94,10 +82,9 @@ describe('Portada pública de FitSearch (FS-HU-20, solo para invitados)', () => 
     expect(screen.getByRole('heading', { name: 'Inicia sesión' })).toBeInTheDocument();
   });
 
-  test('el paso a paso ya no dice que el rol se elige al registrarse (DAS, D21)', () => {
+  test('la portada explica que el perfil profesional se elige después de crear la cuenta (DAS, D21)', () => {
     renderizarApp();
-    expect(screen.queryByText(/elige tu rol/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/Elige tu tipo de cuenta/)).toBeInTheDocument();
+    expect(screen.getByText('Al crear tu cuenta, elige «Continuar como profesional».')).toBeInTheDocument();
   });
 
   test('con sesión no se muestra: la raíz lleva al Inicio', async () => {
@@ -106,7 +93,7 @@ describe('Portada pública de FitSearch (FS-HU-20, solo para invitados)', () => 
     renderizarApp('/');
 
     expect(await screen.findByRole('navigation', { name: 'Menú principal' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Tus accesos rápidos' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Encuentra a tu profesional' })).toBeInTheDocument();
   });
 
   test('con sesión, una ruta desconocida también lleva al Inicio y no a la portada', async () => {
@@ -114,7 +101,7 @@ describe('Portada pública de FitSearch (FS-HU-20, solo para invitados)', () => 
     simularApi(API_CON_SESION);
     renderizarApp('/ruta-que-no-existe');
 
-    expect(await screen.findByRole('heading', { name: 'Tus accesos rápidos' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Encuentra a tu profesional' })).toBeInTheDocument();
   });
 
   test('al cerrar sesión desde el bloque de la cuenta vuelve a la portada con el aviso, que desaparece al salir', async () => {
@@ -165,14 +152,15 @@ describe('Portada pública de FitSearch (FS-HU-20, solo para invitados)', () => 
     expect(dialogo.closest('[inert]')).toBeNull();
     const principal = container.querySelector('main#contenido');
     expect(principal).toHaveAttribute('inert');
-    expect(container.querySelector('.portada__encabezado')).toHaveAttribute('inert');
+    const encabezado = container.querySelector('header.pn-barra');
+    expect(encabezado).toHaveAttribute('inert');
     // La despedida muestra la marca de FitSearch, no la foto de una persona.
     expect(dialogo.querySelector('img[src*="perfil-usuario"]')).toBeNull();
 
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(principal).not.toHaveAttribute('inert');
-    expect(container.querySelector('.portada__encabezado')).not.toHaveAttribute('inert');
+    expect(encabezado).not.toHaveAttribute('inert');
     expect(principal).toHaveFocus();
   });
 

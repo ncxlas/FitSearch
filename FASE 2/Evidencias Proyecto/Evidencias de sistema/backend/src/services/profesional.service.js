@@ -4,6 +4,8 @@ const { agruparPorRegion, nombreOficial, nombreCompletoRegion, ubicarComuna } = 
 const resenaModel = require('../models/resena.model');
 const especialidadModel = require('../models/especialidad.model');
 const ErrorHttp = require('../utils/ErrorHttp');
+// SC-49: otros lugares de atención de cada profesional (además del principal de la ficha).
+const lugaresAtencion = require('./lugarAtencion.service');
 const { fotoUrlConClave } = require('../utils/fotos');
 const { profesionales: reglas, agenda: reglasAgenda } = require('../../../shared/reglas.json');
 const { fechaEnChile, horaEnChile, sumarDias } = require('../utils/fechaChile');
@@ -70,19 +72,34 @@ async function listar({ limite = reglas.porPagina, pagina = 1, disponible, ...fi
   const { filas, total } = await modelo.listar({ ...filtros, ahora, conHorasHasta, pagina, limite });
   // Próximas horas libres de cada tarjeta: se muestran y se pueden elegir desde el buscador.
   const { cantidad, dias: horizonte } = reglasAgenda.proximasHoras;
-  const horas = await modelo.proximasHoras(filas.map((fila) => Number(fila.id)), ahora, sumarDias(ahora.hoy, horizonte));
+  const ids = filas.map((fila) => Number(fila.id));
+  const [horas, lugares] = await Promise.all([modelo.proximasHoras(ids, ahora, sumarDias(ahora.hoy, horizonte)), lugaresAtencion.lugaresDe(ids)]);
+  // SC-49 (revisión del 28-11-2026): además de las primeras horas de todas, las de cada lugar, para que la tarjeta muestre
+  // una agenda por lugar cuando el profesional atiende en varios.
   const porProfesional = new Map();
+  const porLugar = new Map();
   for (const h of horas) {
     const id = Number(h.profesionalId);
+    const ubicacionId = h.ubicacionId == null ? null : Number(h.ubicacionId);
+    const hora = { id: Number(h.id), fecha: h.fecha, horaInicio: h.horaInicio, horaFin: h.horaFin };
     const delProfesional = porProfesional.get(id) || [];
-    if (delProfesional.length < cantidad) porProfesional.set(id, [...delProfesional, { id: Number(h.id), fecha: h.fecha, horaInicio: h.horaInicio, horaFin: h.horaFin }]);
+    if (delProfesional.length < cantidad) porProfesional.set(id, [...delProfesional, hora]);
+    const clave = `${id}-${ubicacionId ?? 'principal'}`;
+    const delLugar = porLugar.get(clave) || [];
+    if (delLugar.length < cantidad) porLugar.set(clave, [...delLugar, hora]);
   }
+  const agendasDe = (fila, otros) => (otros.length ? [
+    { id: null, nombre: 'Lugar principal', comuna: fila.comuna ?? null, direccion: fila.direccion ?? null, horas: porLugar.get(`${Number(fila.id)}-principal`) || [] },
+    ...otros.map((l) => ({ id: l.id, nombre: l.nombre, comuna: l.comuna, direccion: l.direccion, horas: porLugar.get(`${Number(fila.id)}-${l.id}`) || [] })),
+  ] : []);
   return {
     profesionales: filas.map((fila) => ({
       ...formatearFicha(fila),
       presentacion: resumir(fila.presentacion),
       proximaHora: fila.proximaHora ? { fecha: fila.proximaHora.slice(0, 10), horaInicio: fila.proximaHora.slice(11, 16) } : null,
       proximasHoras: porProfesional.get(Number(fila.id)) || [],
+      lugares: fila.modalidad === 'online' ? [] : lugares.get(Number(fila.id)) ?? [],
+      agendas: agendasDe(fila, fila.modalidad === 'online' ? [] : lugares.get(Number(fila.id)) ?? []),
     })),
     pagina,
     total,
@@ -129,10 +146,11 @@ async function ficha(id, usuario) {
   if (!fila) throw new ErrorHttp(404, 'No encontramos este profesional');
   const habilitado = puedeResenar(usuario, fila);
   const { hoy: fecha, hora } = ahoraEnChile();
-  const [grupos, propia, cita] = await Promise.all([
+  const [grupos, propia, cita, lugares] = await Promise.all([
     resenaModel.distribucion(id),
     resenaModel.buscarDelUsuario(usuario.id, id),
     habilitado ? resenaModel.citaVerificable(usuario.id, id, { fecha, hora }) : null,
+    lugaresAtencion.lugaresDe([Number(id)]),
   ]);
   // Reseñas verificadas (09-11-2026): una reseña nueva exige una cita confirmada que ya ocurrió; la propia se puede editar.
   const conCita = Boolean(propia || cita);
@@ -143,6 +161,7 @@ async function ficha(id, usuario) {
       ...formatearFicha(fila),
       presentacion: fila.presentacion?.trim() || null,
       region: presencial ? nombreCompletoRegion(ubicarComuna(fila.comuna)?.region) : null,
+      lugares: presencial ? lugares.get(Number(id)) ?? [] : [],
     },
     resumenResenas: resumirResenas(grupos),
     miResena: propia ? formatearResena(propia, usuario.id) : null,
@@ -189,6 +208,15 @@ async function verificarPerfil(id, administradorId) {
   return { id: ficha.id, verificado: ficha.verificado };
 }
 
+// Revisión del PO del 01-12-2026: el mapa del buscador muestra todos los resultados de la búsqueda con los mismos
+// filtros, no solo los de la página que se ve en la lista. Hasta MAPA_MAXIMO, los primeros según el orden elegido.
+const MAPA_MAXIMO = 500;
+async function mapa(filtros) {
+  const { profesionales, total } = await listar({ ...filtros, pagina: 1, limite: MAPA_MAXIMO });
+  return { profesionales, total, maximo: MAPA_MAXIMO };
+}
+
 module.exports = {
+  mapa,
   ahoraEnChile, listar, ficha, filtros, formatearFicha, resumir, resumirResenas, nombrePublico, formatearResena, obtenerMiFicha, guardarMiFicha, verificarPerfil,
 };

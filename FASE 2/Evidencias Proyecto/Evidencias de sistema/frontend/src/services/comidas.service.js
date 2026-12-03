@@ -60,6 +60,29 @@ export function aporte(alimento, gramos) {
 }
 
 // Gramos escritos con coma o punto; null si no es un número dentro del rango permitido.
+// SC-49 (feedback de usuaria): unidades caseras. Los gramos de una unidad salen de la medida propia de la persona, de la
+// del alimento o de la general (shared/reglas.json), en ese orden; la API hace el mismo cálculo al guardar.
+export const UNIDADES = reglas.comidas.unidades;
+export const { min: CANTIDAD_MIN, max: CANTIDAD_MAX } = reglas.comidas.cantidad;
+export const { min: GRAMOS_UNIDAD_MIN, max: GRAMOS_UNIDAD_MAX } = reglas.comidas.gramosPorUnidad;
+const unidad = (valor) => UNIDADES.find((u) => u.valor === valor);
+export function medidaDe(alimento, valor) {
+  const propia = alimento?.medidas?.[valor];
+  return propia ? { gramos: propia.gramos, origen: propia.origen } : { gramos: unidad(valor)?.gramos ?? 1, origen: 'general' };
+}
+// «1 plato», «2 platos», «0,5 taza», «150 g».
+export function textoCantidad(cantidad, valor) {
+  const u = unidad(valor) ?? unidad('g');
+  const numero = Number(cantidad).toLocaleString('es-CL', { maximumFractionDigits: 2 });
+  if (u.corta) return `${numero} ${u.corta}`;
+  return `${numero} ${Number(cantidad) > 1 && u.plural ? u.plural : u.etiqueta.toLowerCase()}`;
+}
+export function leerNumero(texto, min, max, decimales = 2) {
+  const valor = Number(String(texto).trim().replace(',', '.'));
+  const factor = 10 ** decimales;
+  return Number.isFinite(valor) && valor >= min && valor <= max ? Math.round(valor * factor) / factor : null;
+}
+
 export function leerGramos(texto) {
   const valor = Number(String(texto).trim().replace(',', '.'));
   return Number.isFinite(valor) && valor >= GRAMOS_MIN && valor <= GRAMOS_MAX ? Math.round(valor * 10) / 10 : null;

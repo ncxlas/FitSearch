@@ -82,7 +82,7 @@ export default function HoyTeToca({ fecha, esHoy, version, alRegistrar, alVerPla
     <section className="panel-tarjeta hoy-te-toca" aria-labelledby="titulo-hoy-te-toca">
       <div className="hoy-te-toca__encabezado">
         <h2 id="titulo-hoy-te-toca" className="panel-tarjeta__titulo">{esHoy ? 'Hoy te toca' : `${delDia?.nombre ?? 'Ese día'} te tocaba`}</h2>
-        <button type="button" className="enlace-panel boton-texto" onClick={alVerPlanes}>{plan.nombre} <Icono nombre="flecha" tamano={16} /></button>
+        <button type="button" className="enlace-panel boton-texto" onClick={alVerPlanes}>{plan.nombre}</button>
       </div>
       {momentos.length === 0 ? (
         <p className="texto-secundario">Tu plan no tiene comidas para este día.</p>

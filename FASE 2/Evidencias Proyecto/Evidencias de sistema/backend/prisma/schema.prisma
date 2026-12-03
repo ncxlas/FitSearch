@@ -53,6 +53,8 @@ model Usuario {
   profesional          Profesional?
   favoritos            Favorito[]
   resenas              Resena[]
+  // Revisión del PO del 01-12-2026: reseñas que la persona escribió de gimnasios.
+  resenasGimnasio      ResenaGimnasio[]
   reservas             Reserva[]
   listaEspera          ListaEspera[]
   chats                ChatCita[]
@@ -68,6 +70,8 @@ model Usuario {
   planesComida         PlanComida[]
   permisosCompartir    PermisoCompartir[]
   accesosCompartidos   AccesoCompartido[]
+  porciones            PorcionUsuario[]
+  documentos           DocumentoUsuario[]
 
   @@index([rolId])
   @@map("usuarios")
@@ -78,6 +82,10 @@ model Usuario {
 // Datos de contacto y presentación de la cuenta, separados de salud y de la ficha pública.
 model DatosCuenta {
   usuarioId Int     @id @map("usuario_id")
+  // SC-49: RUT de las cuentas de usuario, sin puntos y con guion. Único entre cuentas de usuario (el profesional tiene el
+  // suyo en profesionales.rut, también único): así una misma persona puede tener su cuenta de usuario y la profesional.
+  // Se pide al reservar la primera hora.
+  rut       String? @unique @db.VarChar(12)
   telefono  String? @db.VarChar(20)
   biografia String? @db.VarChar(500)
   instagram String? @db.VarChar(200)
@@ -100,7 +108,8 @@ model Profesional {
   motivoRechazo         String?                @map("motivo_rechazo") @db.VarChar(500)
   historialVerificacion Json?                  @map("historial_verificacion")
   revisionVerificacion  Int                    @default(0) @map("revision_verificacion")
-  rut                   String?                @db.VarChar(12)
+  // SC-49: único entre cuentas profesionales (sin puntos y con guion).
+  rut                   String?                @unique @db.VarChar(12)
   telefono              String?                @db.VarChar(20)
   ubicacionLat          Decimal?               @map("ubicacion_lat") @db.Decimal(10, 7)
   ubicacionLng          Decimal?               @map("ubicacion_lng") @db.Decimal(10, 7)
@@ -132,6 +141,8 @@ model Profesional {
   planesComida          PlanComida[]
   permisosCompartir     PermisoCompartir[]
   accesosCompartidos    AccesoCompartido[]
+  documentosEmitidos    DocumentoUsuario[]
+  lugares               UbicacionProfesional[]
 
   @@index([especialidad])
   @@index([comuna])
@@ -153,39 +164,96 @@ model DocumentoProfesional {
   @@map("documentos_profesionales")
 }
 
+// SC-49 (feedback de usuaria, 27-11-2026): «Mis documentos». Recetas, licencias, exámenes y otros papeles que la persona
+// sube o guarda desde el chat con un profesional (origen «chat», con el mensaje del que salió). Cada cuenta ve solo los
+// suyos: también el profesional, que guarda los que le envían sus pacientes. emisor es quién lo entregó, como texto
+// (profesional o institución); profesional_id lo enlaza si es un profesional de FitSearch. El archivo vive en el
+// almacenamiento del backend con una clave aleatoria (como los documentos de verificación).
+model DocumentoUsuario {
+  id             Int          @id @default(autoincrement())
+  usuarioId      Int          @map("usuario_id")
+  tipo           String       @db.VarChar(20)
+  titulo         String       @db.VarChar(120)
+  emisor         String?      @db.VarChar(120)
+  profesionalId  Int?         @map("profesional_id")
+  fechaDocumento DateTime?    @map("fecha_documento") @db.Date
+  nota           String?      @db.VarChar(300)
+  origen         String       @default("propio") @db.VarChar(20)
+  mensajeId      Int?         @map("mensaje_id")
+  clave          String       @unique @db.VarChar(60)
+  nombreArchivo  String       @map("nombre_archivo") @db.VarChar(150)
+  mime           String       @db.VarChar(40)
+  tamano         Int
+  fechaCreacion  DateTime     @default(now()) @map("fecha_creacion") @db.DateTime(0)
+  usuario        Usuario      @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  profesional    Profesional? @relation(fields: [profesionalId], references: [id], onDelete: SetNull)
+
+  @@index([usuarioId, fechaCreacion])
+  @@index([profesionalId])
+  @@map("documentos_usuario")
+}
+
+// SC-49 (feedback de usuaria, 27-11-2026): otros lugares donde atiende un profesional, además del principal de su ficha
+// (profesionales.direccion, comuna y coordenadas). Cada horario puede ser de un lugar (disponibilidades.ubicacion_id; null
+// = el principal) y nunca chocan entre lugares, porque el profesional es uno solo. Un lugar con horarios pasados no se borra:
+// queda inactivo para conservar el historial.
+model UbicacionProfesional {
+  id               Int              @id @default(autoincrement())
+  profesionalId    Int              @map("profesional_id")
+  nombre           String           @db.VarChar(80)
+  comuna           String           @db.VarChar(80)
+  direccion        String           @db.VarChar(150)
+  ubicacionLat     Decimal          @map("ubicacion_lat") @db.Decimal(10, 7)
+  ubicacionLng     Decimal          @map("ubicacion_lng") @db.Decimal(10, 7)
+  activa           Boolean          @default(true)
+  fechaCreacion    DateTime         @default(now()) @map("fecha_creacion") @db.DateTime(0)
+  profesional      Profesional      @relation(fields: [profesionalId], references: [id], onDelete: Cascade)
+  disponibilidades Disponibilidad[]
+
+  @@index([profesionalId])
+  @@map("ubicaciones_profesional")
+}
+
 // FS-HU-13/14: horarios locales de America/Santiago y reservas privadas.
 model Disponibilidad {
-  id            Int         @id @default(autoincrement())
-  profesionalId Int         @map("profesional_id")
-  fecha         DateTime    @db.Date
-  horaInicio    DateTime    @map("hora_inicio") @db.Time(0)
-  horaFin       DateTime    @map("hora_fin") @db.Time(0)
-  retirado      Boolean     @default(false)
-  profesional   Profesional @relation(fields: [profesionalId], references: [id], onDelete: Cascade)
+  id            Int                   @id @default(autoincrement())
+  profesionalId Int                   @map("profesional_id")
+  // SC-49: lugar del horario (null = el lugar principal de la ficha, o atención online).
+  ubicacionId   Int?                  @map("ubicacion_id")
+  fecha         DateTime              @db.Date
+  horaInicio    DateTime              @map("hora_inicio") @db.Time(0)
+  horaFin       DateTime              @map("hora_fin") @db.Time(0)
+  retirado      Boolean               @default(false)
+  profesional   Profesional           @relation(fields: [profesionalId], references: [id], onDelete: Cascade)
+  ubicacion     UbicacionProfesional? @relation(fields: [ubicacionId], references: [id], onDelete: SetNull)
   reservas      Reserva[]
 
   @@index([profesionalId, fecha])
+  @@index([ubicacionId])
   @@map("disponibilidades")
 }
 
 model Reserva {
-  id                  Int            @id @default(autoincrement())
-  usuarioId           Int            @map("usuario_id")
-  disponibilidadId    Int            @map("disponibilidad_id")
-  mensaje             String         @db.VarChar(500)
-  estado              String         @default("pendiente") @db.VarChar(20)
-  fechaCreacion       DateTime       @default(now()) @map("fecha_creacion") @db.DateTime(0)
+  id                     Int            @id @default(autoincrement())
+  usuarioId              Int            @map("usuario_id")
+  disponibilidadId       Int            @map("disponibilidad_id")
+  mensaje                String         @db.VarChar(500)
+  estado                 String         @default("pendiente") @db.VarChar(20)
+  fechaCreacion          DateTime       @default(now()) @map("fecha_creacion") @db.DateTime(0)
   // Mejoras de la reserva (09-11-2026): presencial u online cuando el profesional atiende de ambas formas, si es la primera
   // visita, quién la cancela y cuándo cambió de estado (reportes, FS-HU-28) y cuándo se envió el recordatorio por correo.
-  modalidad           String?        @db.VarChar(20)
-  primeraVisita       Boolean?       @map("primera_visita")
-  canceladaPor        String?        @map("cancelada_por") @db.VarChar(20)
-  fechaCambio         DateTime?      @map("fecha_cambio") @db.DateTime(0)
-  recordatorioEn      DateTime?      @map("recordatorio_enviado") @db.DateTime(0)
-  recordatorioIntento DateTime?      @map("recordatorio_intento") @db.DateTime(0)
-  usuario             Usuario        @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
-  disponibilidad      Disponibilidad @relation(fields: [disponibilidadId], references: [id], onDelete: Restrict)
-  resenas             Resena[]
+  modalidad              String?        @db.VarChar(20)
+  primeraVisita          Boolean?       @map("primera_visita")
+  canceladaPor           String?        @map("cancelada_por") @db.VarChar(20)
+  fechaCambio            DateTime?      @map("fecha_cambio") @db.DateTime(0)
+  recordatorioEn         DateTime?      @map("recordatorio_enviado") @db.DateTime(0)
+  recordatorioIntento    DateTime?      @map("recordatorio_intento") @db.DateTime(0)
+  // SC-49: cuándo la persona confirmó que asistirá (desde el recordatorio o «Confirmar hora»); el profesional lo ve en su
+  // agenda y recibe un aviso.
+  asistenciaConfirmadaEn DateTime?      @map("asistencia_confirmada") @db.DateTime(0)
+  usuario                Usuario        @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  disponibilidad         Disponibilidad @relation(fields: [disponibilidadId], references: [id], onDelete: Restrict)
+  resenas                Resena[]
 
   @@index([disponibilidadId, estado])
   @@index([usuarioId])
@@ -210,24 +278,40 @@ model Conversacion {
 
 // Mensajes de cada conversación. remitente: usuario o asistente (catálogo en shared/reglas.json).
 model Mensaje {
-  id               Int          @id @default(autoincrement())
-  conversacionId   Int          @map("conversacion_id")
-  remitente        String       @db.VarChar(20)
-  contenido        String       @db.Text
+  id                   Int          @id @default(autoincrement())
+  conversacionId       Int          @map("conversacion_id")
+  remitente            String       @db.VarChar(20)
+  contenido            String       @db.Text
   // FS-HU-08: especialidad del catálogo que el asistente recomendó en esta respuesta (solo mensajes del asistente).
-  especialidad     String?      @db.VarChar(100)
+  especialidad         String?      @db.VarChar(100)
   // FS-HU-09: alimentos que el asistente agregó a las comidas en esta respuesta ([{ id, nombre, gramos, calorias, momento }]).
-  comidasAgregadas Json?        @map("comidas_agregadas")
+  comidasAgregadas     Json?        @map("comidas_agregadas")
   // SC-47: cómo quiere atenderse la persona (presencial u online) y el orden de los profesionales recomendados
   // (cercania, calificacion o verificados). Los detecta el backend en lo que escribió o los elige en la tarjeta.
-  modalidad        String?      @db.VarChar(20)
-  criterio         String?      @db.VarChar(20)
+  modalidad            String?      @db.VarChar(20)
+  criterio             String?      @db.VarChar(20)
   // SC-47: «¿Cómo voy hoy?», el consumo y el agua del día frente al plan, tal como estaban al responder.
-  resumenDia       Json?        @map("resumen_dia")
+  resumenDia           Json?        @map("resumen_dia")
+  // Revisión del PO del 01-12-2026: bajo esta respuesta se muestran gimnasios reales (la persona buscaba uno).
+  gimnasios            Boolean      @default(false)
+  // Revisión del PO del 02-12-2026: qué asistente respondió (usuario, profesional o administrador), a qué sección de la app
+  // llevó a la persona (clave de reglas.asistente.destinos) y, si la marcó como no útil, el motivo y su comentario.
+  espacio              String       @default("usuario") @db.VarChar(20)
+  destino              String?      @db.VarChar(40)
+  // Revisión del PO del 02-12-2026: gráficos y cifras del asistente del administrador, tal como estaban al responder.
+  graficos             Json?
+  // Revisión del PO del 02-12-2026: preguntas cortas que el asistente del profesional propone para seguir la conversación.
+  sugerencias          Json?
+  // Pedido del 03-12-2026: plan de macronutrientes o de comidas que el asistente del usuario armó en esta respuesta
+  // ({ tipo, plan, vista }) y cuándo la persona lo guardó en Comidas (una sola vez).
+  planPropuesto        Json?        @map("plan_propuesto")
+  planGuardadoEn       DateTime?    @map("plan_guardado_en") @db.DateTime(0)
+  motivoValoracion     String?      @map("motivo_valoracion") @db.VarChar(30)
+  comentarioValoracion String?      @map("comentario_valoracion") @db.VarChar(300)
   // SC-47: valoración de la respuesta (1 útil, -1 no útil); null si la persona no la valoró.
-  valoracion       Int?         @db.TinyInt
-  fecha            DateTime     @default(now()) @db.DateTime(0)
-  conversacion     Conversacion @relation(fields: [conversacionId], references: [id], onDelete: Cascade)
+  valoracion           Int?         @db.TinyInt
+  fecha                DateTime     @default(now()) @db.DateTime(0)
+  conversacion         Conversacion @relation(fields: [conversacionId], references: [id], onDelete: Cascade)
 
   @@index([conversacionId, fecha])
   @@map("mensajes")
@@ -247,19 +331,52 @@ model UsoAsistente {
 // Catálogo de alimentos con su aporte por 100 g (FS-HU-09 y FS-HU-10). Se carga en la migración; valores de referencia
 // aproximados de USDA FoodData Central. sinonimos: palabras de uso común separadas por coma.
 model Alimento {
-  id             Int              @id @default(autoincrement())
-  nombre         String           @unique @db.VarChar(80)
-  sinonimos      String           @default("") @db.VarChar(255)
-  calorias       Decimal          @db.Decimal(6, 1)
-  proteinasG     Decimal          @map("proteinas_g") @db.Decimal(5, 1)
-  carbohidratosG Decimal          @map("carbohidratos_g") @db.Decimal(5, 1)
-  grasasG        Decimal          @map("grasas_g") @db.Decimal(5, 1)
+  id             Int                    @id @default(autoincrement())
+  nombre         String                 @unique @db.VarChar(80)
+  sinonimos      String                 @default("") @db.VarChar(255)
+  calorias       Decimal                @db.Decimal(6, 1)
+  proteinasG     Decimal                @map("proteinas_g") @db.Decimal(5, 1)
+  carbohidratosG Decimal                @map("carbohidratos_g") @db.Decimal(5, 1)
+  grasasG        Decimal                @map("grasas_g") @db.Decimal(5, 1)
   // FS-HU-30: un alimento desactivado no aparece al registrar comidas, pero los registros que lo usan se conservan.
-  activo         Boolean          @default(true)
+  activo         Boolean                @default(true)
   registros      RegistroComida[]
   itemsPlan      PlanComidaItem[]
+  equivalencias  EquivalenciaAlimento[]
+  porciones      PorcionUsuario[]
 
   @@map("alimentos")
+}
+
+// SC-49 (feedback de usuaria, 27-11-2026): cuántos gramos tiene una unidad casera de un alimento del catálogo (1 huevo =
+// 50 g, 1 taza de arroz cocido = 160 g). Se cargan en la migración; si un alimento no tiene la suya, rige la equivalencia
+// general de shared/reglas.json (comidas.unidades).
+model EquivalenciaAlimento {
+  id         Int      @id @default(autoincrement())
+  alimentoId Int      @map("alimento_id")
+  unidad     String   @db.VarChar(20)
+  gramos     Decimal  @db.Decimal(6, 1)
+  alimento   Alimento @relation(fields: [alimentoId], references: [id], onDelete: Cascade)
+
+  @@unique([alimentoId, unidad])
+  @@map("equivalencias_alimentos")
+}
+
+// SC-49: la medida propia de cada persona para un alimento («mi plato de arroz = 180 g»). Tiene prioridad sobre la del
+// catálogo y la general.
+model PorcionUsuario {
+  id                 Int      @id @default(autoincrement())
+  usuarioId          Int      @map("usuario_id")
+  alimentoId         Int      @map("alimento_id")
+  unidad             String   @db.VarChar(20)
+  gramos             Decimal  @db.Decimal(6, 1)
+  fechaActualizacion DateTime @default(now()) @updatedAt @map("fecha_actualizacion") @db.DateTime(0)
+  usuario            Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  alimento           Alimento @relation(fields: [alimentoId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, alimentoId, unidad])
+  @@index([alimentoId])
+  @@map("porciones_usuario")
 }
 
 // Alimentos que cada usuario registró por día y momento (DAS, tabla registro_comida). El aporte se calcula al registrar
@@ -272,6 +389,9 @@ model RegistroComida {
   alimentoId          Int?      @map("alimento_id")
   descripcionAlimento String    @map("descripcion_alimento") @db.VarChar(255)
   gramos              Decimal   @db.Decimal(6, 1)
+  // SC-49: cómo lo anotó la persona («1 plato»), solo para mostrarlo; los gramos siguen siendo la base del cálculo.
+  unidad              String?   @db.VarChar(20)
+  cantidad            Decimal?  @db.Decimal(7, 2)
   calorias            Int?
   proteinasG          Decimal?  @map("proteinas_g") @db.Decimal(6, 2)
   carbohidratosG      Decimal?  @map("carbohidratos_g") @db.Decimal(6, 2)
@@ -359,7 +479,7 @@ model RegistroPeso {
 
 // Planes de comidas (SC-44, 24-11-2026): qué comer cada día y en cada momento, con alimentos del catálogo y sus gramos, más
 // notas libres. tipo «dia» (el mismo plan todos los días) o «semana» (de lunes a domingo). Uno puede estar en uso: el
-// Resumen de Comidas muestra «Hoy te toca…» y permite registrarlo con «Lo comí». origen «propio» o «profesional» (SC-46:
+// Resumen de Comidas muestra «Hoy te toca…» y permite registrarlo con «Lo comí». origen «propio», «asistente» (03-12-2026) o «profesional» (SC-46:
 // guardado desde un plan que el profesional envió por el chat); profesional_id queda aunque la cuenta se anonimice.
 model PlanComida {
   id                 Int              @id @default(autoincrement())
@@ -489,23 +609,63 @@ model Resena {
   @@map("resenas")
 }
 
-// Centros de salud y gimnasios que registra el administrador (FS-HU-30) y que muestra el directorio (FS-HU-25).
-// categoria: una de shared/reglas.json (contenido.establecimiento.categorias). Uno desactivado no aparece en el
-// directorio, pero los profesionales asociados lo conservan.
+// Gimnasios que registra el administrador (FS-HU-30) y que muestra el directorio (FS-HU-25). Desde el 30-11-2026
+// (SC-50) el directorio es solo de gimnasios: los centros de salud salieron de FitSearch y la columna categoria ya no
+// existe. Uno desactivado no aparece en el directorio, pero los profesionales asociados lo conservan.
 model Establecimiento {
-  id            Int           @id @default(autoincrement())
-  nombre        String        @db.VarChar(150)
-  categoria     String        @db.VarChar(50)
-  comuna        String?       @db.VarChar(80)
-  direccion     String        @db.VarChar(255)
-  ubicacionLat  Decimal       @map("ubicacion_lat") @db.Decimal(10, 7)
-  ubicacionLng  Decimal       @map("ubicacion_lng") @db.Decimal(10, 7)
-  activo        Boolean       @default(true)
+  id                 Int                   @id @default(autoincrement())
+  nombre             String                @db.VarChar(150)
+  comuna             String?               @db.VarChar(80)
+  direccion          String                @db.VarChar(255)
+  ubicacionLat       Decimal               @map("ubicacion_lat") @db.Decimal(10, 7)
+  ubicacionLng       Decimal               @map("ubicacion_lng") @db.Decimal(10, 7)
+  activo             Boolean               @default(true)
   // Usuario de Instagram, sin «@» (11-11-2026).
-  instagram     String?       @db.VarChar(30)
-  profesionales Profesional[]
+  instagram          String?               @db.VarChar(30)
+  // Ficha completa del gimnasio (SC-50, 30-11-2026). Todo es opcional y lo carga el administrador.
+  descripcion        String?               @db.VarChar(500)
+  // Teléfono y WhatsApp normalizados a +56 y 9 dígitos (+56912345678).
+  telefono           String?               @db.VarChar(20)
+  whatsapp           String?               @db.VarChar(20)
+  sitioWeb           String?               @map("sitio_web") @db.VarChar(255)
+  // Usuario o página de Facebook y usuario de TikTok, sin «@» ni enlace.
+  facebook           String?               @db.VarChar(100)
+  tiktok             String?               @db.VarChar(30)
+  // { lun: { abre: "06:00", cierra: "22:00" } | { todoElDia: true } | null, …, dom }: null en un día = cerrado; la
+  // columna en null = horario sin informar. Si cierra antes de abrir, cierra al día siguiente (06:00 a 01:00).
+  horario            Json?
+  horarioNota        String?               @map("horario_nota") @db.VarChar(150)
+  // Valores de shared/reglas.json (contenido.establecimiento.servicios).
+  servicios          Json?
+  // [{ nombre, precio, detalle }]: precios de referencia en pesos.
+  planes             Json?
+  // Datos de Google Maps (revisión del PO del 01-12-2026): tipo de lugar como lo muestra Google («Gimnasio», «Escuela
+  // de boxeo»), su calificación (1,0 a 5,0), su número de reseñas y la fecha en que se revisaron.
+  tipo               String?               @db.VarChar(60)
+  calificacionGoogle Decimal?              @map("calificacion_google") @db.Decimal(2, 1)
+  resenasGoogle      Int?                  @map("resenas_google")
+  googleRevisado     DateTime?             @map("google_revisado") @db.Date
+  profesionales      Profesional[]
+  fotos              EstablecimientoFoto[]
+  resenas            ResenaGimnasio[]
 
   @@map("establecimientos")
+}
+
+// Fotos de un gimnasio (SC-50): hasta 6, la primera por orden es la portada. El navegador del administrador las achica
+// antes de subirlas (máximo 600 KB) y se guardan en la base, como las fotos de perfil, para no depender de una carpeta
+// del servidor. Se muestran sin sesión (GET /api/establecimientos/fotos/:id) porque son la imagen pública del gimnasio.
+model EstablecimientoFoto {
+  id                Int             @id @default(autoincrement())
+  establecimientoId Int             @map("establecimiento_id")
+  imagen            Bytes           @db.MediumBlob
+  tipo              String          @db.VarChar(20)
+  orden             Int             @default(0)
+  fechaCreacion     DateTime        @default(now()) @map("fecha_creacion") @db.DateTime(0)
+  establecimiento   Establecimiento @relation(fields: [establecimientoId], references: [id], onDelete: Cascade)
+
+  @@index([establecimientoId, orden])
+  @@map("establecimiento_fotos")
 }
 
 // Catálogo de especialidades que administra el administrador (FS-HU-30). Las fichas guardan el nombre
@@ -551,11 +711,13 @@ model TokenRecuperacion {
 }
 
 // Información de salud declarada por el usuario (FS-HU-19). Dato sensible: solo lo consulta su dueño (DAS, QS7).
-// Las listas guardan valores de los catálogos de shared/reglas.json (sin texto libre, por minimización de datos).
+// Las listas guardan valores de los catálogos de shared/reglas.json (sin texto libre, por minimización de datos). La única
+// excepción es condicion_otra (SC-49): cuál es la condición cuando se marca «Otra», hasta 100 caracteres.
 model InformacionSalud {
   id                 Int      @id @default(autoincrement())
   usuarioId          Int      @unique @map("usuario_id")
   condicionesMedicas Json     @map("condiciones_medicas")
+  condicionOtra      String?  @map("condicion_otra") @db.VarChar(100)
   tomaMedicamentos   Boolean  @map("toma_medicamentos")
   medicamentos       Json
   alergias           Json
@@ -635,4 +797,23 @@ model MensajeCita {
   @@index([chatId, id])
   @@index([autorId])
   @@map("mensajes_chat")
+}
+
+// Reseñas de gimnasios (revisión del PO del 01-12-2026): como las de los profesionales (FS-HU-24), una por persona y
+// gimnasio, de 1 a 5 estrellas con un comentario opcional de 10 a 500 caracteres. No llevan «cita verificada»: los
+// gimnasios no tienen agenda en FitSearch. Al eliminar la cuenta la reseña queda como «Usuario eliminado» (SC-42).
+model ResenaGimnasio {
+  id                 Int             @id @default(autoincrement())
+  usuarioId          Int             @map("usuario_id")
+  establecimientoId  Int             @map("establecimiento_id")
+  puntaje            Int             @db.TinyInt
+  comentario         String?         @db.VarChar(500)
+  fechaCreacion      DateTime        @default(now()) @map("fecha_creacion") @db.DateTime(0)
+  fechaActualizacion DateTime        @default(now()) @updatedAt @map("fecha_actualizacion") @db.DateTime(0)
+  usuario            Usuario         @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  establecimiento    Establecimiento @relation(fields: [establecimientoId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, establecimientoId])
+  @@index([establecimientoId])
+  @@map("resenas_gimnasio")
 }

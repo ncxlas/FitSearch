@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import fotoCentro from '../assets/inicio/centro-bienestar.webp';
 import fotoNutricion from '../assets/inicio/nutricion.webp';
 import logoHorizontal from '../assets/logo-fitsearch-horizontal.jpg';
@@ -48,6 +48,9 @@ const PESTANAS = [
 // `tipo` elige el texto de la presentación (por omisión, el de la pestaña o el de ingreso).
 export default function PantallaAcceso({ children, pestana, tipo = pestana ?? 'ingreso' }) {
   const presentacion = PRESENTACIONES[tipo];
+  // SC-49: al agregar otra cuenta, las pestañas conservan ese modo y «Volver» regresa a la cuenta abierta.
+  const { state } = useLocation();
+  const agregando = Boolean(state?.agregarCuenta);
   return (
     <div className="ingreso">
       <div className="ingreso__fondo" aria-hidden="true"><img src={fotoCentro} alt="" /></div>
@@ -57,7 +60,7 @@ export default function PantallaAcceso({ children, pestana, tipo = pestana ?? 'i
           <img src={iconoLogo} alt="" className="ingreso__marca-icono" /><span>Fit<span>Search</span></span>
         </Link>
         <Link to="/" className="ingreso__volver">
-          <Icono nombre="flechaIzquierda" tamano={16} /><span>Volver a la portada</span>
+          <Icono nombre="flechaIzquierda" tamano={16} /><span>{agregando ? 'Volver a mi cuenta' : 'Volver a la portada'}</span>
         </Link>
       </header>
 
@@ -77,7 +80,7 @@ export default function PantallaAcceso({ children, pestana, tipo = pestana ?? 'i
           {pestana && (
             <nav className="ingreso__pestanas" aria-label="Elige cómo entrar">
               {PESTANAS.map(({ clave, ruta, texto }) => (
-                <Link key={clave} to={ruta} aria-current={clave === pestana ? 'page' : undefined}>{texto}</Link>
+                <Link key={clave} to={ruta} state={agregando ? { agregarCuenta: true } : undefined} aria-current={clave === pestana ? 'page' : undefined}>{texto}</Link>
               ))}
             </nav>
           )}

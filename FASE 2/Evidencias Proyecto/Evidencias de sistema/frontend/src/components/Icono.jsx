@@ -17,6 +17,10 @@ const TRAZOS = {
   balanza: <><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M8 9a4 4 0 0 1 8 0Z" /><path d="m12 9 1.2-2" /></>,
   regla: <><rect x="7" y="2" width="10" height="20" rx="2" /><path d="M7 6h4M7 10h3M7 14h4M7 18h3" /></>,
   calendario: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
+  // Accesos a las citas (SC-49): consultar, confirmar y anular una hora.
+  calendarioBuscar: <><path d="M21 11V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6M3 10h18M8 3v4M16 3v4" /><circle cx="17" cy="17" r="3" /><path d="m19.2 19.2 1.8 1.8" /></>,
+  calendarioCheck: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4m-7 11 2 2 4-4" /></>,
+  calendarioX: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4m-6 11 4 4m0-4-4 4" /></>,
   // Formación del profesional (FS-HU-29).
   birrete: <><path d="m2 9 10-5 10 5-10 5Z" /><path d="M6 11v5c3 2 9 2 12 0v-5" /><path d="M22 9v6" /></>,
   persona: <><circle cx="10" cy="14" r="5" /><path d="M14 10l6-6m-5 0h5v5" /></>,
@@ -71,12 +75,24 @@ const TRAZOS = {
   tormenta: <><path d="M7 15h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.5A3.3 3.3 0 0 0 7 15Z" /><path d="m13 15-2.5 4h3L11 23" /></>,
   niebla: <><path d="M8 5h9M4 9h14M3 13h18M6 17h12M9 21h7" /></>,
   reloj: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+  // Pausar y reanudar el avance automático de un carrusel (SC-49, 28-11-2026).
+  pausa: <path d="M9 5v14M15 5v14" />,
+  reproducir: <path d="M8 5.5v13a.5.5 0 0 0 .76.43l10.4-6.5a.5.5 0 0 0 0-.86L8.76 5.07A.5.5 0 0 0 8 5.5Z" fill="currentColor" />,
   video: <><rect x="3" y="6" width="13" height="12" rx="2" /><path d="m16 10 5-3v10l-5-3" /></>,
   globo: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" /></>,
   descargar: <><path d="M12 4v11m-5-5 5 5 5-5" /><path d="M5 20h14" /></>,
   enviar: <><path d="M21 3 10 14" /><path d="m21 3-7 18-4-7-7-4Z" /></>,
   // Instagram (11-11-2026): mismo trazo que el resto de los íconos.
   instagram: <><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><circle cx="12" cy="12" r="3.8" /><path d="M17.2 6.8h.01" strokeWidth="2.6" /></>,
+  // Ficha del gimnasio (SC-50): contacto, redes y precios.
+  telefono: <path d="M6.6 3.5h3l1.5 4-2 1.3a11 11 0 0 0 6.1 6.1l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z" />,
+  whatsapp: <><path d="M4.3 19.7 5.5 16A8.5 8.5 0 1 1 8.6 19Z" /><path d="M9.2 8.6c0 3.2 2.9 6.2 6.2 6.2l1-1.6-1.9-.9-.8.8a5 5 0 0 1-2.8-2.8l.8-.8-.9-1.9Z" strokeWidth="1.4" /></>,
+  facebook: <><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><path d="M15.5 8H14a2 2 0 0 0-2 2v10.5M9.5 13h5" /></>,
+  tiktok: <path d="M14 3.5v11.2a3.8 3.8 0 1 1-3.8-3.8M14 3.5c.4 2.6 2.3 4.4 5 4.6" />,
+  billete: <><rect x="2.5" y="6" width="19" height="12" rx="2" /><circle cx="12" cy="12" r="2.6" /><path d="M6 9.5v.01M18 14.5v.01" strokeWidth="2.4" /></>,
+  ducha: <><path d="M4 21V8a4 4 0 0 1 4-4h0a4 4 0 0 1 4 4" /><path d="M8.5 9h7a3.5 3.5 0 0 0-7 0Z" /><path d="M10 13v.01M12 15v.01M14 13v.01M12 18v.01M16 16v.01" strokeWidth="2.2" /></>,
+  auto: <><path d="M5 16V11l2-5h10l2 5v5" /><path d="M3.5 16h17v3h-17ZM5 11h14" /><path d="M7.5 13.5h.01M16.5 13.5h.01" strokeWidth="2.4" /></>,
+  sillaRuedas: <><circle cx="10" cy="4.5" r="1.6" /><path d="M10 7.5v6h5l2 5h2M10 10.5h5" /><path d="M7.5 11.2a5 5 0 1 0 7.3 6.2" /></>,
   chincheta: <><path d="M9 4h6l-1 6 3 3H7l3-3Z" /><path d="M12 13v8" /></>,
   basura: <><path d="M4 7h16M10 11v6M14 11v6" /><path d="M6 7l1 13h10l1-13M9 7V4h6v3" /></>,
   capas: <><path d="m12 3 9 5-9 5-9-5Z" /><path d="m3 13 9 5 9-5" /><path d="m3 17 9 5 9-5" /></>,

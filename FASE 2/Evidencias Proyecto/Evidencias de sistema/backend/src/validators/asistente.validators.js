@@ -16,13 +16,20 @@ const fijada = body('fijada').isBoolean({ strict: true }).withMessage('Indica si
 // SC-47: valoración (1, -1 o null para quitarla), modalidad y orden de la recomendación. Al menos uno de los tres.
 const MODALIDADES = reglas.recomendacion.modalidades.map(({ valor }) => valor);
 const CRITERIOS = reglas.recomendacion.criterios.map(({ valor }) => valor);
+const MOTIVOS = reglas.motivosValoracion.map(({ valor }) => valor);
 const cambiosMensaje = [
   body('valoracion').optional({ values: 'undefined' })
     .custom((valor) => valor === null || reglas.valoraciones.includes(valor))
     .withMessage('La valoración debe ser 1 (útil), -1 (no útil) o null'),
   body('modalidad').optional().isIn(MODALIDADES).withMessage(`La modalidad debe ser: ${MODALIDADES.join(' u ')}`),
   body('criterio').optional().isIn(CRITERIOS).withMessage(`El orden debe ser uno de: ${CRITERIOS.join(', ')}`),
-  body().custom((cuerpo) => ['valoracion', 'modalidad', 'criterio'].some((campo) => cuerpo?.[campo] !== undefined))
+  // Revisión del PO del 02-12-2026: motivo y comentario de una respuesta que no sirvió.
+  body('motivoValoracion').optional({ values: 'undefined' })
+    .custom((valor) => valor === null || MOTIVOS.includes(valor)).withMessage(`El motivo debe ser uno de: ${MOTIVOS.join(', ')}`),
+  body('comentarioValoracion').optional({ values: 'undefined' })
+    .custom((valor) => valor === null || (typeof valor === 'string' && valor.trim().length <= reglas.comentarioValoracion.max))
+    .withMessage(`El comentario admite hasta ${reglas.comentarioValoracion.max} caracteres`),
+  body().custom((cuerpo) => ['valoracion', 'modalidad', 'criterio', 'motivoValoracion', 'comentarioValoracion'].some((campo) => cuerpo?.[campo] !== undefined))
     .withMessage('Indica la valoración, la modalidad o el orden'),
 ];
 

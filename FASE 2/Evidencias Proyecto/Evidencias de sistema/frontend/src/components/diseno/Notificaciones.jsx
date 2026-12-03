@@ -67,7 +67,6 @@ export default function Notificaciones({ ubicacion = 'encabezado' }) {
                 <strong>{noLeidos} {noLeidos === 1 ? 'verificación pendiente' : 'verificaciones pendientes'}</strong>
                 Profesionales que esperan la revisión de sus documentos.
               </span>
-              <Icono nombre="flecha" tamano={16} />
             </Link>
           ) : noLeidos > 0 ? (
             <Link to={rutaMensajes} className="notificaciones__aviso" onClick={() => setAbierto(false)}>
@@ -76,7 +75,6 @@ export default function Notificaciones({ ubicacion = 'encabezado' }) {
                 <strong>{noLeidos} {noLeidos === 1 ? 'mensaje nuevo' : 'mensajes nuevos'}</strong>
                 {rol === 'profesional' ? 'De tus clientes, sobre sus reservas.' : 'De tus profesionales, sobre tus citas.'}
               </span>
-              <Icono nombre="flecha" tamano={16} />
             </Link>
           ) : (
             <div className="notificaciones__vacio">

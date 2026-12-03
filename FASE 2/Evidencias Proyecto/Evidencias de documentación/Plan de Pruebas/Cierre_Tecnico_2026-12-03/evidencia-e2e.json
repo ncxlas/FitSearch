@@ -1,0 +1,150 @@
+{
+  "fecha": "2026-12-03",
+  "entorno": "Chrome, Vite, Express y MySQL local",
+  "casos": [
+    "Portada actual en escritorio y móvil",
+    "Inicio de sesión en navegador como profesional",
+    "Profesional publica un horario y la agenda responde",
+    "Inicio de sesión en navegador como usuario",
+    "Separación de roles y búsqueda de profesionales con la ficha real",
+    "Usuario reserva, abre su chat y registra agua",
+    "Citas y ficha con historial y documentación en móvil",
+    "Directorio y ficha de gimnasios con datos de MySQL",
+    "Comidas y estado del asistente del usuario",
+    "Inicio de sesión en navegador como profesional",
+    "Profesional confirma la reserva y responde en su chat",
+    "Inicio de sesión en navegador como administrador",
+    "Administrador abre Inicio, Reportes y Contenido, con acceso controlado",
+    "Inicio de sesión en navegador como usuario",
+    "Usuario confirma asistencia y recibe la respuesta del profesional"
+  ],
+  "capturas": [
+    {
+      "archivo": "01-portada-escritorio.webp",
+      "ruta": "/",
+      "ancho": 1440,
+      "alto": 1000
+    },
+    {
+      "archivo": "02-portada-movil.webp",
+      "ruta": "/",
+      "ancho": 390,
+      "alto": 844
+    },
+    {
+      "archivo": "03-agenda-profesional.webp",
+      "ruta": "/profesional/agenda",
+      "ancho": 1440,
+      "alto": 1000
+    },
+    {
+      "archivo": "04-profesionales-escritorio.webp",
+      "ruta": "/profesionales?mapa=oculto",
+      "ancho": 1440,
+      "alto": 1000
+    },
+    {
+      "archivo": "05-profesionales-movil.webp",
+      "ruta": "/profesionales?mapa=oculto",
+      "ancho": 390,
+      "alto": 844
+    },
+    {
+      "archivo": "06-ficha-profesional.webp",
+      "ruta": "/profesionales/:id",
+      "ancho": 1440,
+      "alto": 1000
+    },
+    {
+      "archivo": "07-chat-de-reserva.webp",
+      "ruta": "/mensajes/:id",
+      "ancho": 1440,
+      "alto": 1000
+    },
+    {
+      "archivo": "08-mis-citas-movil.webp",
+      "ruta": "/citas",
+      "ancho": 390,
+      "alto": 844
+    },
+    {
+      "archivo": "09-documentacion-movil.webp",
+      "ruta": "/citas/profesional/:id",
+      "ancho": 390,
+      "alto": 844
+    },
+    {
+      "archivo": "10-gimnasios-escritorio.webp",
+      "ruta": "/gimnasios?mapa=oculto",
+      "ancho": 1440,
+      "alto": 1000
+    },
+    {
+      "archivo": "11-gimnasios-movil.webp",
+      "ruta": "/gimnasios?mapa=oculto",
+      "ancho": 390,
+      "alto": 844
+    },
+    {
+      "archivo": "12-ficha-gimnasio.webp",
+      "ruta": "/gimnasios/:id",
+      "ancho": 1440,
+      "alto": 1000
+    },
+    {
+      "archivo": "13-comidas-escritorio.webp",
+      "ruta": "/comidas",
+      "ancho": 1440,
+      "alto": 1000
+    },
+    {
+      "archivo": "14-comidas-movil.webp",
+      "ruta": "/comidas",
+      "ancho": 390,
+      "alto": 844
+    },
+    {
+      "archivo": "15-asistente-usuario.webp",
+      "ruta": "/asistente",
+      "ancho": 1440,
+      "alto": 1000
+    },
+    {
+      "archivo": "16-reservas-profesional-movil.webp",
+      "ruta": "/profesional/agenda?vista=reservas",
+      "ancho": 390,
+      "alto": 844
+    },
+    {
+      "archivo": "17-asistente-profesional.webp",
+      "ruta": "/profesional/asistente",
+      "ancho": 1440,
+      "alto": 1000
+    },
+    {
+      "archivo": "18-inicio-administrador.webp",
+      "ruta": "/admin/dashboard",
+      "ancho": 1440,
+      "alto": 1000
+    },
+    {
+      "archivo": "19-reportes-administrador.webp",
+      "ruta": "/admin/reportes",
+      "ancho": 1440,
+      "alto": 1000
+    },
+    {
+      "archivo": "20-contenido-administrador.webp",
+      "ruta": "/admin/contenido",
+      "ancho": 1440,
+      "alto": 1000
+    },
+    {
+      "archivo": "21-asistente-administrador.webp",
+      "ruta": "/admin/asistente",
+      "ancho": 1440,
+      "alto": 1000
+    }
+  ],
+  "pendientes": []
+}

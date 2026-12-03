@@ -100,7 +100,7 @@ async function crearDatos() {
   const establecimientos = [];
   for (let i = 0; i < 100; i += 1) {
     const centro = await prisma.establecimiento.create({ data: {
-      nombre: `Centro de carga ${i + 1}`, categoria: i % 3 === 0 ? 'gimnasio' : 'centro_salud', comuna: COMUNAS[i % COMUNAS.length],
+      nombre: `Gimnasio de carga ${i + 1}`, comuna: COMUNAS[i % COMUNAS.length],
       direccion: `Dirección ficticia ${i + 1}`, ubicacionLat: -33.45 + (azar() - 0.5) * 0.3, ubicacionLng: -70.65 + (azar() - 0.5) * 0.3,
     } });
     // Se anota apenas se crea, para borrarlo aunque la creación de datos falle más adelante.

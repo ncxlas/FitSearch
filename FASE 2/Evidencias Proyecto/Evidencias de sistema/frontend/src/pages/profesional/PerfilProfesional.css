@@ -75,3 +75,23 @@
   .perfil-prof__compartir { max-width: none; }
   .perfil-prof__compartir .perfil-prof__botones > button { width: 100%; }
 }
+
+/* SC-49 (feedback de usuaria): otros lugares donde atiende, bajo el lugar principal. */
+.lugares-atencion { display: grid; gap: 0.75rem; margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--color-borde); }
+.lugares-atencion h3 { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 1.05rem; }
+.lugares-atencion > p { margin: 0; }
+.lugares-atencion__lista { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.lugares-atencion__lugar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.7rem 0.85rem; border: 1px solid var(--color-borde); border-radius: 12px; }
+.lugares-atencion__lugar span { display: grid; gap: 0.1rem; min-width: 0; color: var(--color-texto-secundario); font-size: 0.85rem; overflow-wrap: anywhere; }
+.lugares-atencion__lugar strong { color: var(--color-texto); font-size: 0.95rem; }
+.lugares-atencion__lugar--principal { background: var(--color-info-fondo); }
+.lugares-atencion__lugar small { color: var(--color-texto-secundario); }
+.lugares-atencion__formulario { display: grid; gap: 0.75rem; align-items: end; }
+@media (min-width: 48rem) { .lugares-atencion__formulario { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.lugares-atencion__formulario > .boton--principal { justify-self: start; }
+
+/* Buscar o marcar en el mapa un lugar adicional (SC-49, revisión del 28-11-2026). */
+.lugares-atencion__mapa-acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; grid-column: 1 / -1; }
+.lugares-atencion__mapa { display: grid; gap: 0.5rem; grid-column: 1 / -1; }
+.lugares-atencion__mapa .mapa-ubicacion__mapa { height: 18rem; }
+.lugares-atencion__estado-mapa { margin: 0; color: var(--color-texto-secundario); font-size: 0.85rem; }

@@ -180,3 +180,54 @@ describe('Hoy te toca', () => {
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Hoy te toca' })).not.toBeInTheDocument());
   });
 });
+
+// Pedido del 03-12-2026: cada plan de comidas muestra de dónde vienen sus calorías y si encaja con el plan de macros.
+describe('Plan de comidas frente al plan de macronutrientes', () => {
+  const reparto = (proteinas, carbohidratos, grasas) => ({ proteinas, carbohidratos, grasas });
+  const conMacros = (p, gramos) => ({ ...p, dias: p.dias.map((d) => ({ ...d, totales: { ...d.totales, ...gramos } })) });
+  // «Base»: 15 % proteínas, 56 % carbohidratos y 29 % grasas. «Proteico»: 43 %, 28 % y 29 %.
+  const BASE = conMacros(plan({ id: 5, nombre: 'Base', enUso: true, lineas: ALMUERZO }), { proteinasG: 60, carbohidratosG: 220, grasasG: 50 });
+  const PROTEICO = conMacros(plan({ id: 6, nombre: 'Proteico' }), { proteinasG: 150, carbohidratosG: 100, grasasG: 44.4 });
+  const MACROS = {
+    plan: { tipo: 'meta', desde: null, personalizadoId: null, nombre: null, kcal: 2000, porcentajes: reparto(15, 55, 30) },
+    meta: { valor: 'mantener_peso', etiqueta: 'Mantener peso', ajusteCalorias: 0, ajusteKcal: 0, ritmoSemanalKg: null },
+    metaPeso: null, opcionesMetaPeso: null,
+    recomendado: { kcal: 2000, porcentajes: reparto(15, 55, 30), proteinasG: 75, carbohidratosG: 275, grasasG: 67 },
+    perfil: { kcalBase: 2000, pesoKg: 68, completo: true },
+    personalizados: [{ id: 4, nombre: 'Definición', porcentajes: reparto(40, 30, 30), enUso: false }], maxPersonalizados: 10,
+  };
+  const tarjetaDe = async (nombre) => (await screen.findByRole('heading', { name: nombre, level: 3 })).closest('li');
+
+  test('muestra el reparto de cada plan, cómo es, si encaja con el plan de macros en uso y cuál encaja mejor', async () => {
+    const usuario = userEvent.setup();
+    await abrirPestana(usuario, { '/api/comidas/planes-comida': lista([BASE, PROTEICO]), '/api/comidas/plan': MACROS });
+
+    const base = await tarjetaDe('Base');
+    const repartoBase = within(base).getByRole('list', { name: 'Reparto de las calorías del plan' });
+    expect(repartoBase).toHaveTextContent('Proteínas 15 %');
+    expect(repartoBase).toHaveTextContent('Carbohidratos 56 %');
+    expect(repartoBase).toHaveTextContent('Grasas 29 %');
+    expect(base).toHaveTextContent('Alto en carbohidratos');
+    expect(await within(base).findByText(/Compatible con tu plan de macros/)).toBeInTheDocument();
+    expect(within(base).queryByRole('button', { name: 'Ver planes de macros' })).not.toBeInTheDocument();
+
+    const proteico = await tarjetaDe('Proteico');
+    expect(proteico).toHaveTextContent('Alto en proteína');
+    expect(proteico).toHaveTextContent('Bajo en carbohidratos');
+    expect(within(proteico).getByText(/No coincide con tu plan de macros/)).toBeInTheDocument();
+    expect(proteico).toHaveTextContent('Comparado con tu plan de macros, tiene más proteína (43 % frente a 15 %) y menos carbohidratos (28 % frente a 55 %). Encaja con «Definición», otro de tus planes de macros.');
+
+    // El enlace lleva a Plan de macronutrientes, donde la comparación usa el plan de comidas en uso («Base»).
+    await usuario.click(within(proteico).getByRole('button', { name: 'Ver planes de macros' }));
+    const comparacion = (await screen.findByRole('heading', { name: '¿Encaja con tu plan de comidas?' })).closest('section');
+    expect(comparacion).toHaveTextContent('Encajan. Si comes lo de «Base», cumples el reparto de tu plan de macronutrientes.');
+  });
+
+  test('si el plan de macros no carga, la lista se muestra igual, sin la comparación', async () => {
+    const usuario = userEvent.setup();
+    await abrirPestana(usuario, { '/api/comidas/planes-comida': lista([BASE]), '/api/comidas/plan': () => [500, { error: 'Falla' }] });
+    const base = await tarjetaDe('Base');
+    expect(base).toHaveTextContent('Alto en carbohidratos');
+    expect(within(base).queryByText(/con tu plan de macros/)).not.toBeInTheDocument();
+  });
+});

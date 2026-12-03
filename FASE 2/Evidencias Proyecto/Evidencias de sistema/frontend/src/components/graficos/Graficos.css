@@ -26,7 +26,7 @@
 
 /* ---------- Columnas apiladas ---------- */
 /* El aire de arriba deja espacio a la marca superior del eje, que se centra sobre su línea. */
-.columnas { --guia: #e6edf3; position: relative; display: grid; gap: 0.85rem; margin: 0; padding-top: 0.6rem; }
+.columnas { --guia: var(--guia-grafico, #e6edf3); position: relative; display: grid; gap: 0.85rem; margin: 0; padding-top: 0.6rem; }
 .columnas__plano { display: grid; grid-template-columns: 2rem minmax(0, 1fr); height: 14rem; padding-bottom: 1.6rem; }
 .columnas__eje { position: relative; }
 .columnas__eje span {
@@ -44,7 +44,7 @@
   align-items: end;
 }
 .columnas__guia { position: absolute; left: 0; right: 0; height: 1px; background: var(--guia); }
-.columnas__guia:first-child { background: #c9d6e1; }
+.columnas__guia:first-child { background: var(--base-grafico, #c9d6e1); }
 .columna {
   position: relative;
   display: grid;
@@ -116,7 +116,7 @@
 .barras { display: grid; gap: 0.55rem; margin: 0; padding: 0; list-style: none; }
 .barras__fila { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 2rem; align-items: center; gap: 0.75rem; }
 .barras__etiqueta { overflow: hidden; font-size: 0.82rem; white-space: nowrap; text-overflow: ellipsis; color: var(--color-texto); }
-.barras__pista { display: flex; align-items: center; height: 14px; border-left: 1px solid #c9d6e1; }
+.barras__pista { display: flex; align-items: center; height: 14px; border-left: 1px solid var(--base-grafico, #c9d6e1); }
 .barras__barra { display: block; height: 100%; min-width: 0; border-radius: 0 4px 4px 0; background: var(--color-serie, var(--serie-unica, #1565a0)); }
 .barras__valor { font-size: 0.82rem; font-weight: 600; text-align: right; white-space: nowrap; color: var(--color-texto); }
 .barras__valor small { font-weight: 500; color: var(--color-texto-secundario); }
@@ -134,4 +134,39 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .columna__ayuda { transition: none; }
+}
+
+/* ---------- Línea de una serie (02-12-2026) ---------- */
+/* Trazo de 2 px, un punto de 8 px en el último valor (con su cifra) y, al pasar el mouse o enfocar, una guía vertical,
+   el punto y el detalle de ese día o semana. Cada punto ocupa el ancho de su franja, más que la marca. */
+.linea { --guia: var(--guia-grafico, #e6edf3); position: relative; display: grid; gap: 0.85rem; margin: 0; padding-top: 0.6rem; }
+.linea__area { position: relative; }
+.linea__trazo { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.linea__trazo path { fill: none; stroke: var(--color-serie); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
+.linea__trazo .linea__relleno { fill: color-mix(in srgb, var(--color-serie) 10%, transparent); stroke: none; }
+.linea__final, .linea__punto {
+  position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--color-serie);
+  box-shadow: 0 0 0 2px var(--color-superficie); transform: translate(-50%, 50%); pointer-events: none;
+}
+.linea__valor {
+  position: absolute; transform: translate(-50%, calc(-50% - 0.85rem)); font-size: 0.72rem; font-weight: 600;
+  font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--color-texto); pointer-events: none;
+}
+.linea__zonas { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--columnas), minmax(0, 1fr)); }
+.linea__zona { align-items: stretch; }
+.linea__cruz { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--base-grafico, #c9d6e1); opacity: 0; }
+.linea__punto { left: 50%; width: 10px; height: 10px; opacity: 0; }
+.linea__zona:is(:hover, :focus) .linea__cruz, .linea__zona:is(:hover, :focus) .linea__punto { opacity: 1; }
+.linea__zona .columna__ayuda { bottom: calc(100% + 0.5rem); }
+.linea--densa .linea__zona:nth-last-child(even) .columna__etiqueta { visibility: hidden; }
+.linea__zona.columna:first-child .columna__ayuda { left: 0; transform: translate(0, 4px); }
+@container (max-width: 29.99rem) {
+  .linea--media .linea__zona:nth-last-child(even) .columna__etiqueta { visibility: hidden; }
+}
+/* Muy angosto (por ejemplo, un gráfico dentro del chat en el celular): desde 5 columnas, una sí y otra no. */
+@container (max-width: 23.99rem) {
+  .columnas--varias .columna:nth-of-type(even) .columna__etiqueta { visibility: hidden; }
+}
+@container (min-width: 48rem) {
+  .linea .columnas__plano { height: 14rem; }
 }

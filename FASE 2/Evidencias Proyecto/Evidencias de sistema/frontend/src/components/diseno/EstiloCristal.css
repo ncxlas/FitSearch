@@ -109,6 +109,7 @@
 .app .perfil-editor__panel > header p { color: light-dark(#526276, var(--color-texto-secundario)); font-size: .9rem; margin: .35rem 0 0; }
 .app .perfil-editor .campo__etiqueta { color: light-dark(#233b52, var(--color-texto-secundario)); font-size: .9rem; }
 .app .perfil-editor .campo__control { min-height: 2.9rem; padding: .65rem .8rem; border-radius: .85rem; border-color: light-dark(#d4d9df, var(--color-borde)); background: light-dark(rgb(255 255 255 / 50%), var(--color-superficie)); color: light-dark(#20354d, var(--color-texto-secundario)); font-size: 1rem; box-shadow: inset 0 1px 2px rgb(33 49 69 / 2%); }
+.app .perfil-editor .campo--icono .campo__control { padding-left: 2.75rem; }
 .app .perfil-editor .campo__control[readonly] { background: rgb(244 245 247 / 55%); }
 .app .perfil-editor textarea.campo__control { min-height: 6.5rem; }
 .app .perfil-editor .campo__ayuda { font-size: .76rem; color: light-dark(#5a6a7b, var(--color-texto-secundario)); }
@@ -132,7 +133,7 @@
 @media (min-width: 64rem) {
   .app .encabezado { padding: 1.2rem 2rem; }
   .app .encabezado__menu { display: none; }
-  .navegacion-lateral { top: 5.5rem; bottom: 1.5rem; left: 1.5rem; width: 14rem; transform: none; visibility: visible; transition: none; display: block; }
+  .navegacion-lateral { top: 5.5rem; bottom: 1.5rem; left: 1.5rem; transform: none; visibility: visible; transition: none; display: block; }
   .app .menu-lateral { position: absolute; top: 50%; left: 0; transform: translateY(-50%); max-height: calc(100dvh - 18rem); padding: .65rem; z-index: 1; }
   .app .menu-lateral__cabecera { display: none; }
   .menu-sesion { position: absolute; bottom: 0; left: 0; width: 100%; }

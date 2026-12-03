@@ -67,6 +67,9 @@ const formatearRegistro = (registro) => ({
   alimentoId: registro.alimentoId,
   nombre: registro.descripcionAlimento,
   gramos: Number(registro.gramos),
+  // SC-49: cómo lo anotó la persona («1 plato»), o null si lo anotó en gramos.
+  unidad: registro.unidad ?? null,
+  cantidad: numero(registro.cantidad),
   calorias: registro.calorias,
   proteinasG: numero(registro.proteinasG),
   carbohidratosG: numero(registro.carbohidratosG),
@@ -101,11 +104,54 @@ function palabrasDeBusqueda(texto) {
   return texto.split(/\s+/).map((palabra) => palabra.trim()).filter((palabra) => palabra.length >= 2 && !PALABRAS_VACIAS.has(sinTildes(palabra))).slice(0, 4);
 }
 
-async function buscarAlimentos(texto) {
+// ---------- Unidades caseras (SC-49, feedback de usuaria del 27-11-2026) ----------
+// Una persona puede anotar «1 plato» o «2 cucharadas» en vez de gramos. Los gramos de cada unidad salen, en este orden, de
+// su medida propia para ese alimento, de la equivalencia del catálogo o de la general de shared/reglas.json.
+const UNIDADES = new Map(reglas.unidades.map((u) => [u.valor, u]));
+
+// Medidas propias y del catálogo de cada alimento: { [alimentoId]: { [unidad]: { gramos, origen } } }.
+async function medidasDe(alimentoIds, usuarioId) {
+  if (!alimentoIds.length) return {};
+  const [delCatalogo, propias] = await Promise.all([
+    modelo.equivalencias(alimentoIds),
+    usuarioId ? modelo.porcionesDe(usuarioId, alimentoIds) : [],
+  ]);
+  const medidas = {};
+  for (const [filas, origen] of [[delCatalogo, 'alimento'], [propias, 'propia']]) {
+    for (const { alimentoId, unidad, gramos } of filas) {
+      medidas[alimentoId] = { ...medidas[alimentoId], [unidad]: { gramos: Number(gramos), origen } };
+    }
+  }
+  return medidas;
+}
+
+// Gramos de una unidad para un alimento y de dónde salen (propia, alimento o general).
+async function gramosDeUnidad(usuarioId, alimentoId, unidad) {
+  const medida = (await medidasDe([alimentoId], usuarioId))[alimentoId]?.[unidad];
+  return medida ?? { gramos: UNIDADES.get(unidad).gramos, origen: 'general' };
+}
+
+async function buscarAlimentos(texto, usuarioId) {
   const palabras = palabrasDeBusqueda(texto);
   if (palabras.length === 0) return { alimentos: [] };
   const filas = await modelo.buscarAlimentos(palabras, reglas.busqueda.resultados);
-  return { alimentos: filas.map(formatearAlimento) };
+  const medidas = await medidasDe(filas.map(({ id }) => id), usuarioId);
+  return { alimentos: filas.map((fila) => ({ ...formatearAlimento(fila), medidas: medidas[fila.id] ?? {} })) };
+}
+
+// Convierte lo que anotó la persona a gramos. Sin unidad (o en gramos), los gramos son los que escribió. Con
+// «gramosPorUnidad» la persona ajustó su medida; si además pide «recordar», queda guardada para ese alimento.
+async function cantidadEnGramos(usuarioId, alimentoId, { gramos, unidad, cantidad, gramosPorUnidad, recordar }) {
+  if (!unidad || unidad === 'g') return { gramos, unidad: null, cantidad: null };
+  if (!UNIDADES.has(unidad)) throw new ErrorHttp(400, 'Elige una unidad de la lista', { unidad: 'Elige una unidad de la lista' });
+  const porUnidad = gramosPorUnidad ?? (await gramosDeUnidad(usuarioId, alimentoId, unidad)).gramos;
+  const total = redondear(cantidad * porUnidad);
+  if (total < reglas.gramos.min || total > reglas.gramos.max) {
+    const mensaje = `La cantidad equivale a ${total} g: indica entre ${reglas.gramos.min} y ${reglas.gramos.max} g en total`;
+    throw new ErrorHttp(400, mensaje, { cantidad: mensaje });
+  }
+  if (recordar && gramosPorUnidad) await modelo.guardarPorcion(usuarioId, alimentoId, unidad, gramosPorUnidad);
+  return { gramos: total, unidad, cantidad };
 }
 
 async function delDia(usuarioId, fecha, ahora = new Date()) {
@@ -242,13 +288,14 @@ async function estadisticas(usuarioId, { periodo, fecha }, ahora = new Date()) {
   };
 }
 
-async function agregar(usuarioId, { fecha, momento, alimentoId, gramos }, ahora = new Date()) {
+async function agregar(usuarioId, { fecha, momento, alimentoId, gramos, unidad, cantidad, gramosPorUnidad, recordar }, ahora = new Date()) {
   exigirFechaPasada(fecha, ahora);
   const alimento = await modelo.obtenerAlimento(alimentoId);
   // Un alimento desactivado (FS-HU-30) ya no se puede registrar de nuevo.
   if (!alimento?.activo) throw new ErrorHttp(404, 'No encontramos ese alimento en el catálogo');
+  const medida = await cantidadEnGramos(usuarioId, alimentoId, { gramos, unidad, cantidad, gramosPorUnidad, recordar });
   const registro = await modelo.crear({
-    usuarioId, fecha, momento, alimentoId, descripcionAlimento: alimento.nombre, gramos, origen: 'manual', ...aporte(alimento, gramos),
+    usuarioId, fecha, momento, alimentoId, descripcionAlimento: alimento.nombre, ...medida, origen: 'manual', ...aporte(alimento, medida.gramos),
   });
   return { registro: formatearRegistro(registro) };
 }
@@ -261,7 +308,8 @@ async function actualizar(usuarioId, id, { gramos, momento }) {
   const datos = {};
   if (momento !== undefined) datos.momento = momento;
   if (gramos !== undefined) {
-    datos.gramos = gramos;
+    // SC-49: al corregir los gramos a mano, la unidad con que se anotó deja de describirlos.
+    Object.assign(datos, { gramos, unidad: null, cantidad: null });
     const alimento = actual.alimentoId ? await modelo.obtenerAlimento(actual.alimentoId) : null;
     const base = alimento ?? {
       calorias: ((actual.calorias ?? 0) * 100) / Number(actual.gramos),
@@ -343,6 +391,6 @@ function textoAgregados({ agregados, noEncontrados, momento }) {
 }
 
 module.exports = {
-  buscarAlimentos, delDia, semana, estadisticas, agregar, actualizar, eliminar, objetivoDiario,
+  buscarAlimentos, delDia, semana, estadisticas, agregar, actualizar, eliminar, objetivoDiario, medidasDe, gramosDeUnidad,
   prepararDesdeAsistente, guardarDesdeAsistente, textoAgregados, resolverAlimento, aporte, momentoSegunHora, MOMENTOS,
 };

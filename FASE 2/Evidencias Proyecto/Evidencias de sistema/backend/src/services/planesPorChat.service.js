@@ -93,4 +93,4 @@ async function guardar(usuario, chatId, mensajeId) {
   return { mensaje: formatear(actualizado, usuario.id), destino: mensaje.adjunto.tipo === 'plan_comidas' ? 'planes-comida' : 'plan' };
 }
 
-module.exports = { enviar, guardar };
+module.exports = { enviar, guardar, guardarMacros, vistaPlanComidas };

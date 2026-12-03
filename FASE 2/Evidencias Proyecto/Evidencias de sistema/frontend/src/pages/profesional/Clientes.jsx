@@ -10,6 +10,7 @@ import { normalizar } from '../../services/buscadorGeneral.js';
 import { estadoCita, fechaCorta, fechaEnChile, obtenerClientes, obtenerHistorialCliente } from '../../services/actividadProfesional.service.js';
 import './Clientes.css';
 import Avatar from '../../components/Avatar.jsx';
+import DocumentacionPareja from '../../components/documentos/DocumentacionPareja.jsx';
 
 const citasTexto = (n) => `${n} ${n === 1 ? 'cita' : 'citas'}`;
 
@@ -69,7 +70,7 @@ export default function Clientes() {
                 </div>
                 <Link to={`${SECCIONES.clientes.ruta}/${cliente.id}`} className="boton boton--secundario boton--compacto cliente__accion"
                   aria-label={`Ver historial de ${cliente.nombre}`}>
-                  Ver historial <Icono nombre="flecha" tamano={16} />
+                  Ver historial
                 </Link>
               </li>
             ))}
@@ -89,7 +90,8 @@ export function HistorialCliente() {
     <Link to={SECCIONES.clientes.ruta} className="clientes__volver"><Icono nombre="flechaIzquierda" tamano={18} /> Volver a Clientes</Link>
   );
 
-  if (cargando) return <section className="clientes">{volver}<p role="status">Cargando el historial…</p></section>;
+  // Al recargar tras enviar o guardar un documento se conserva el historial a la vista (solo si es del mismo cliente).
+  if (cargando && datos?.cliente.id !== Number(id)) return <section className="clientes">{volver}<p role="status">Cargando el historial…</p></section>;
   if (error) {
     return (
       <section className="clientes">
@@ -101,7 +103,7 @@ export function HistorialCliente() {
     );
   }
 
-  const { cliente, citas } = datos;
+  const { cliente, citas, chatId, documentos = [] } = datos;
   return (
     <section className="clientes" aria-labelledby="titulo-historial">
       {volver}
@@ -119,6 +121,10 @@ export function HistorialCliente() {
       </ul>
       {/* SC-45: lo que el cliente decidió compartir (solo lectura). */}
       <ProgresoCliente usuarioId={Number(id)} nombre={cliente.nombre} />
+      {/* SC-49 (revisión del 28-11-2026): la documentación con este cliente, ordenada por fecha. */}
+      <div className="historial__documentacion">
+        <DocumentacionPareja plegable perspectiva="profesional" otro={cliente.nombre} chatId={chatId} entradas={documentos} onCambio={reintentar} />
+      </div>
       <h2 className="historial__titulo">Historial de citas</h2>
       <ol className="historial__lista">
         {citas.map((cita) => {

@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import Alerta from '../Alerta.jsx';
+import CampoFormulario from '../CampoFormulario.jsx';
 import Icono from '../Icono.jsx';
 import { actualizarSalud } from '../../services/perfil.service.js';
 import { catalogoSalud, validarSalud } from '../../services/validaciones.js';
 import { GrupoCasillas, PieAsistente } from './piezas.jsx';
 
-// Paso 3 del asistente: información de salud (FS-HU-19). Solo opciones de catálogo, sin texto libre (minimización de datos).
+// Paso 3 del asistente: información de salud (FS-HU-19). Solo opciones de catálogo (minimización de datos), salvo «Otra»:
+// al marcarla se escribe cuál es (SC-49).
 export default function PasoSalud({ salud, onGuardado, onVolver, textoVolver, textoPrincipal }) {
   const [datos, setDatos] = useState({
     condicionesMedicas: salud?.condicionesMedicas ?? [],
+    condicionOtra: salud?.condicionOtra ?? '',
     tomaMedicamentos: salud?.tomaMedicamentos ?? null,
     medicamentos: salud?.medicamentos ?? [],
     alergias: salud?.alergias ?? [],
@@ -27,7 +30,11 @@ export default function PasoSalud({ salud, onGuardado, onVolver, textoVolver, te
     if (Object.keys(erroresCliente).length > 0) return;
     setEnviando(true);
     try {
-      onGuardado(await actualizarSalud({ ...datos, medicamentos: datos.tomaMedicamentos ? datos.medicamentos : [] }));
+      onGuardado(await actualizarSalud({
+        ...datos,
+        condicionOtra: datos.condicionesMedicas.includes('otra') ? datos.condicionOtra.trim() : null,
+        medicamentos: datos.tomaMedicamentos ? datos.medicamentos : [],
+      }));
     } catch (error) {
       setErrores(error.detalles || {});
       setMensaje(error.message);
@@ -40,6 +47,14 @@ export default function PasoSalud({ salud, onGuardado, onVolver, textoVolver, te
       <Alerta>{mensaje}</Alerta>
       <GrupoCasillas nombre="condicionesMedicas" leyenda="¿Tienes alguna condición médica?" opciones={catalogoSalud.condicionesMedicas}
         seleccion={datos.condicionesMedicas} onCambio={fijar('condicionesMedicas')} error={errores.condicionesMedicas} />
+      {datos.condicionesMedicas.includes('otra') && (
+        <div className="paso-salud__otra">
+          <CampoFormulario id="condicionOtra" etiqueta="¿Cuál es tu otra condición médica?" value={datos.condicionOtra}
+            maxLength={catalogoSalud.condicionOtra.max} autoComplete="off" placeholder="Ej.: migraña crónica"
+            ayuda={`Escríbela con tus palabras (hasta ${catalogoSalud.condicionOtra.max} caracteres).`}
+            error={errores.condicionOtra} onChange={(evento) => fijar('condicionOtra')(evento.target.value)} />
+        </div>
+      )}
 
       <fieldset className="grupo-opciones" aria-describedby={errores.tomaMedicamentos ? 'toma-error' : undefined}>
         <legend>¿Tomas algún medicamento regularmente?</legend>

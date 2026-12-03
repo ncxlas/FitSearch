@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { cargarMapLibre } from '../../services/mapas.js';
 import MapaProfesionales from './MapaProfesionales.jsx';
 import DetalleEnMapa from './DetalleEnMapa.jsx';
-import { fichaProfesional, listado, FILTROS, llamadasA, renderizarApp, SESION, simularApi } from '../../tests/utilidades.jsx';
+import { fichaProfesional, listado, FILTROS, llamadasA, renderizarApp, SESION, simularApi, simularUbicacion } from '../../tests/utilidades.jsx';
 vi.mock('../../services/mapas.js', () => ({ cargarMapLibre: vi.fn(), ESTILO_MAPA: 'https://estilo.prueba/style.json' }));
 beforeEach(() => cargarMapLibre.mockReset());
 
@@ -28,7 +28,7 @@ function simularMapLibre({ cargaManual = false } = {}) {
     }
     on(evento, cb) { if (evento === 'error') this.oyentesError.add(cb); return this; }
     off(evento, cb) { if (evento === 'error') this.oyentesError.delete(cb); return this; }
-    addControl() {}
+    addControl(control) { const caja = control.onAdd?.(this); if (caja) this.opciones.container.append(caja); }
     resize() {}
     setCenter(centro) { registro.centros.push(centro); }
     setZoom() {}
@@ -72,7 +72,7 @@ describe('Mapa', () => {
     await userEvent.unhover(ana.getElement());
     expect(onResaltar).toHaveBeenLastCalledWith(null);
     await userEvent.click(screen.getByRole('button', { name: 'Otro profesional, Kinesiología' }));
-    expect(onSeleccionar).toHaveBeenLastCalledWith(2);
+    expect(onSeleccionar).toHaveBeenLastCalledWith(2, null);
   });
 
   test('con el teclado se llega a cada marcador con Tab y se elige con Enter (defecto 28)', async () => {
@@ -86,7 +86,7 @@ describe('Mapa', () => {
     expect(screen.getByRole('button', { name: 'Otro profesional, Kinesiología' })).toHaveFocus();
     expect(onResaltar).toHaveBeenLastCalledWith(2);
     await userEvent.keyboard('{Enter}');
-    expect(onSeleccionar).toHaveBeenLastCalledWith(2);
+    expect(onSeleccionar).toHaveBeenLastCalledWith(2, null);
   });
 
   test('marca el elegido y el resaltado sin volver a crear los marcadores, y anuncia la selección', async () => {
@@ -242,6 +242,69 @@ describe('Mapa', () => {
     expect(atribucion).toHaveClass('maplibregl-compact');
   });
 
+  // 03-12-2026: dónde está la persona, sin aplicar filtros.
+  const CERCA = { lat: -33.44, lng: -70.65 };
+  test('marca dónde está la persona con un punto azul y, si está cerca de los resultados, entra en el encuadre', async () => {
+    const registro = simularMapLibre();
+    render(mapa({ profesionales: [fichaProfesional(), otro], miUbicacion: CERCA }));
+    const punto = await screen.findByRole('img', { name: 'Estás aquí (ubicación aproximada)' });
+    expect(registro.marcadores.find((m) => m.elemento === punto).posicion).toEqual([-70.65, -33.44]);
+    expect(registro.extendidos).toContainEqual([-70.65, -33.44]);
+    expect(registro.fitBounds).toHaveBeenCalledTimes(1);
+    // Sin onPedirUbicacion (la ficha del gimnasio), la esquina no tiene el botón.
+    expect(screen.queryByRole('button', { name: 'Ir a mi ubicación' })).not.toBeInTheDocument();
+  });
+
+  test('lejos de todos los resultados, el punto se dibuja pero el encuadre sigue siendo el de los resultados', async () => {
+    const registro = simularMapLibre();
+    render(mapa({ profesionales: [fichaProfesional(), otro], miUbicacion: { lat: -41.47, lng: -72.94 } }));
+    expect(await screen.findByRole('img', { name: 'Estás aquí (ubicación aproximada)' })).toBeInTheDocument();
+    expect(registro.extendidos).not.toContainEqual([-72.94, -41.47]);
+  });
+
+  test('«Ir a mi ubicación», en la esquina, la pide; al llegar lleva el mapa a la persona y al resultado más cercano', async () => {
+    const registro = simularMapLibre();
+    const onPedirUbicacion = vi.fn();
+    const props = { profesionales: [fichaProfesional(), otro], onPedirUbicacion };
+    const { rerender } = render(mapa(props));
+    const boton = await screen.findByRole('button', { name: 'Ir a mi ubicación' });
+    expect(boton.closest('.maplibregl-ctrl-group')).toBeInTheDocument();
+    await userEvent.click(boton);
+    expect(onPedirUbicacion).toHaveBeenCalledTimes(1);
+
+    rerender(mapa({ ...props, ubicando: true }));
+    expect(screen.getByRole('button', { name: 'Buscando tu ubicación…' })).toBeDisabled();
+    registro.fitBounds.mockClear();
+    rerender(mapa({ ...props, miUbicacion: CERCA, estadoUbicacion: 'lista' }));
+    await waitFor(() => expect(registro.extendidos.slice(-2)).toEqual([[-70.65, -33.44], [-70.66, -33.45]]));
+    expect(registro.fitBounds).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ padding: 48, maxZoom: 15 }));
+    expect(screen.getByRole('button', { name: 'Ir a mi ubicación' })).toHaveClass('mapa-profesionales__mi-ubicacion--activa');
+
+    // Con la ubicación ya conocida, el botón vuelve a llevar el mapa ahí sin volver a preguntar.
+    registro.fitBounds.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: 'Ir a mi ubicación' }));
+    expect(registro.fitBounds).toHaveBeenCalledTimes(1);
+    expect(onPedirUbicacion).toHaveBeenCalledTimes(1);
+  });
+
+  test('si no hay resultados a 100 km, «Ir a mi ubicación» centra el mapa en la persona', async () => {
+    const registro = simularMapLibre();
+    render(mapa({ profesionales: [fichaProfesional(), otro], miUbicacion: { lat: -41.47, lng: -72.94 }, onPedirUbicacion: vi.fn() }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Ir a mi ubicación' }));
+    expect(registro.easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ center: [-72.94, -41.47], zoom: 13 }));
+  });
+
+  test('sin permiso para la ubicación, lo explica bajo el mapa', async () => {
+    simularMapLibre();
+    const props = { profesionales: [fichaProfesional()], onPedirUbicacion: vi.fn() };
+    const { rerender } = render(mapa(props));
+    await userEvent.click(await screen.findByRole('button', { name: 'Ir a mi ubicación' }));
+    rerender(mapa({ ...props, estadoUbicacion: 'denegada' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Activa el permiso de ubicación en tu navegador/);
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar aviso' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   test('al desmontar el componente libera el mapa', async () => {
     const registro = simularMapLibre();
     const { unmount } = render(mapa({ profesionales: [fichaProfesional()] }));
@@ -274,9 +337,19 @@ describe('Detalle bajo el mapa', () => {
     expect(seccion.getByText('Atención nutricional para deportistas…')).toBeInTheDocument();
     expect(await seccion.findByText('Próxima hora: jueves 15 de octubre, 09:00 (2 horas disponibles)')).toBeInTheDocument();
     expect(seccion.getByRole('link', { name: 'Ver ficha y reservar' })).toHaveAttribute('href', '/profesionales/1');
-    expect(seccion.getByRole('link', { name: /Cómo llegar/ })).toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=-33.686%2C-71.215');
+    // Sin «Cómo llegar» de la página no hay botón; ya no hay enlace a Google Maps (revisión del PO del 01-12-2026).
+    expect(seccion.queryByRole('link', { name: /Cómo llegar/ })).not.toBeInTheDocument();
     await userEvent.click(seccion.getByRole('button', { name: 'Cerrar detalle' }));
     expect(onCerrar).toHaveBeenCalled();
+  });
+
+  test('«Cómo llegar» traza la ruta en el mapa de la página hasta el punto que marcó el profesional', async () => {
+    simularApi({});
+    const comoLlegar = { activa: false, destino: null, trazar: vi.fn() };
+    render(<MemoryRouter><DetalleEnMapa profesional={fichaProfesional({ modalidad: 'presencial' })} desde="/profesionales" onCerrar={() => {}} comoLlegar={comoLlegar} /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Cómo llegar' }));
+    expect(comoLlegar.trazar).toHaveBeenCalledWith({ lat: -33.686, lng: -71.215, nombre: 'Ana Demo', clave: 'profesional-1-principal' });
+    await screen.findByText(/Sin horas disponibles|Próxima hora/);
   });
 
   test('verificado y sin dirección: lo dice y pide confirmar la dirección exacta', async () => {
@@ -307,7 +380,7 @@ describe('Lista y mapa juntos', () => {
   const javiera = fichaProfesional({ id: 2, nombre: 'Javiera Morales', especialidad: 'Kinesiología', modalidad: 'presencial', verificado: true,
     comuna: 'Providencia', establecimiento: null, ubicacionLat: -33.4263, ubicacionLng: -70.611 });
   // El detalle también titula con el nombre: la tarjeta se ubica por su enlace a la ficha.
-  const tarjeta = (nombre) => screen.getByRole('link', { name: nombre }).closest('article');
+  const tarjeta = (nombre) => [...document.querySelectorAll('.buscador__lista article')].find((a) => a.querySelector('h3')?.textContent === nombre);
   function abrirBuscador(ruta = '/profesionales', respuesta = listado([fichaProfesional(), javiera])) {
     sessionStorage.setItem('fitsearch_sesion', JSON.stringify(SESION));
     const registro = simularMapLibre();
@@ -336,7 +409,7 @@ describe('Lista y mapa juntos', () => {
     expect(seccion.getByText('Verificado por FitSearch')).toBeInTheDocument();
     expect(seccion.getByRole('link', { name: 'Ver ficha y reservar' })).toHaveAttribute('href', '/profesionales/2');
     expect(tarjeta('Javiera Morales')).toHaveClass('tarjeta-profesional--seleccionada');
-    expect(within(tarjeta('Javiera Morales')).getByRole('button', { name: 'Ver en el mapa a Javiera Morales' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(tarjeta('Javiera Morales')).getByRole('button', { name: 'Javiera Morales' })).toHaveAttribute('aria-pressed', 'true');
     expect(registro.marcadores[1].getElement()).toHaveClass('marcador-mapa--seleccionado');
     // Elegido en el mapa, el mapa no se mueve: ya se ve el marcador.
     expect(registro.easeTo).not.toHaveBeenCalled();
@@ -349,7 +422,7 @@ describe('Lista y mapa juntos', () => {
   test('«Ver en el mapa» en una tarjeta elige al profesional y lleva el mapa a su marcador; otra vez lo deselecciona', async () => {
     const { registro } = abrirBuscador();
     await waitFor(() => expect(registro.marcadores).toHaveLength(2));
-    const boton = screen.getByRole('button', { name: 'Ver en el mapa a Ana Demo' });
+    const boton = screen.getByRole('button', { name: 'Ana Demo' });
     await userEvent.click(boton);
     expect(boton).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('region', { name: 'Ana Demo' })).toBeInTheDocument();
@@ -371,18 +444,57 @@ describe('Lista y mapa juntos', () => {
     expect(tarjeta('Javiera Morales')).toHaveClass('tarjeta-profesional--resaltada');
   });
 
-  test('cambiar de página descarta la selección', async () => {
+  // Revisión del PO del 01-12-2026: el mapa muestra todos los resultados; al cambiar de página solo cambia la lista y lo
+  // elegido en el mapa sigue a la vista.
+  test('cambiar de página cambia solo la lista: la selección del mapa se mantiene', async () => {
     sessionStorage.setItem('fitsearch_sesion', JSON.stringify(SESION));
     const registro = simularMapLibre();
     simularApi({ '/api/profesionales/filtros': FILTROS,
       '/api/profesionales': (url) => [200, url.includes('pagina=2') ? listado([javiera], { pagina: 2, total: 13 }) : listado([fichaProfesional()], { total: 13 })] });
     renderizarApp('/profesionales');
     await waitFor(() => expect(registro.marcadores).toHaveLength(1));
-    await userEvent.click(screen.getByRole('button', { name: 'Ver en el mapa a Ana Demo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ana Demo' }));
     expect(screen.getByRole('region', { name: 'Ana Demo' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
     expect(await screen.findByRole('heading', { name: 'Javiera Morales' })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: /Ana Demo|Javiera Morales/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Ana Demo' })).toBeInTheDocument();
+    expect(tarjeta('Ana Demo')).toHaveClass('tarjeta-profesional--seleccionada');
+    expect(registro.marcadores).toHaveLength(1);
+  });
+
+  test('un marcador de otra página marca una sola tarjeta y su detalle permite ir a ella', async () => {
+    sessionStorage.setItem('fitsearch_sesion', JSON.stringify(SESION));
+    simularMapLibre();
+    const ana = fichaProfesional();
+    const conLugares = { ...javiera, lugares: [{ id: 8, nombre: 'Consulta San Antonio', comuna: 'San Antonio',
+      direccion: 'Av. Barros Luco 1500', ubicacionLat: -33.5927, ubicacionLng: -71.6127 }] };
+    const fetch = simularApi({
+      '/api/profesionales/filtros': FILTROS,
+      '/api/profesionales/mapa': { profesionales: [ana, conLugares], total: 13 },
+      '/api/profesionales': (url) => [200, url.includes('pagina=2')
+        ? listado([conLugares], { pagina: 2, total: 13 }) : listado([ana], { total: 13 })],
+    });
+    renderizarApp('/profesionales');
+    const marcador = await screen.findByRole('button', { name: /Javiera Morales, Kinesiología, Consulta San Antonio/ });
+    const pedidosDelMapa = llamadasA(fetch, '/api/profesionales/mapa').length;
+    expect(tarjeta('Javiera Morales')).toBeUndefined();
+
+    await userEvent.click(marcador);
+    const elegida = screen.getByRole('article', { name: 'Javiera Morales' });
+    expect(elegida).toHaveClass('tarjeta-profesional--seleccionada');
+    expect(elegida.parentElement.firstElementChild).toBe(elegida);
+    expect(screen.getByText('Página 1 de 2')).toBeInTheDocument();
+    const detalle = within(screen.getByRole('region', { name: 'Javiera Morales' }));
+    await userEvent.click(detalle.getByRole('button', { name: 'Ver en la lista' }));
+    expect(elegida).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+    await screen.findByText('Página 2 de 2');
+    expect(screen.getAllByRole('article', { name: 'Javiera Morales' })).toHaveLength(1);
+    expect(elegida).toHaveClass('tarjeta-profesional--seleccionada');
+    expect(llamadasA(fetch, '/api/profesionales/mapa')).toHaveLength(pedidosDelMapa);
+    await userEvent.click(detalle.getByRole('button', { name: 'Cerrar detalle' }));
+    expect(elegida).not.toHaveClass('tarjeta-profesional--seleccionada');
   });
 
   test('ocultar y mostrar el mapa conserva filtros y página sin repetir la búsqueda; «Ver en el mapa» lo vuelve a mostrar', async () => {
@@ -396,7 +508,7 @@ describe('Lista y mapa juntos', () => {
     expect(screen.getByText('Página 2 de 3')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Quitar filtro: Melipilla' })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Ver en el mapa a Ana Demo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ana Demo' }));
     expect(screen.getByRole('region', { name: 'Profesionales en el mapa' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Ana Demo' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ocultar mapa' })).toBeInTheDocument();
@@ -414,11 +526,27 @@ describe('Lista y mapa juntos', () => {
     expect(screen.getByRole('button', { name: 'Mostrar mapa' })).toBeInTheDocument();
   });
 
+  test('«Ir a mi ubicación» pide la ubicación sin aplicar filtros: el punto azul aparece y la lista muestra las distancias', async () => {
+    const posicion = simularUbicacion();
+    const { fetch } = abrirBuscador();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ir a mi ubicación' }));
+    expect(posicion).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('img', { name: 'Estás aquí (ubicación aproximada)' })).toBeInTheDocument();
+    await waitFor(() => expect(consultasListado(fetch).at(-1)[0]).toMatch(/lat=-33\.437&lng=-70\.65/));
+    expect(consultasListado(fetch).at(-1)[0]).not.toMatch(/distanciaKm/);
+  });
+
+  test('si ya había dado permiso, el mapa marca dónde está al entrar, sin tocar nada', async () => {
+    simularUbicacion({ permiso: 'granted' });
+    abrirBuscador();
+    expect(await screen.findByRole('img', { name: 'Estás aquí (ubicación aproximada)' })).toBeInTheDocument();
+  });
+
   test('una tarjeta sin ubicación en Chile no ofrece «Ver en el mapa»', async () => {
     abrirBuscador('/profesionales', listado([fichaProfesional(), fichaProfesional({ id: 14, nombre: 'juanito', ubicacionLat: -90, ubicacionLng: -90 })]));
     expect(await screen.findByRole('heading', { name: 'juanito' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ver en el mapa a Ana Demo' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Ver en el mapa a juanito' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ana Demo' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'juanito' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'juanito' })).toHaveAttribute('href', '/profesionales/14');
   });
 
@@ -434,6 +562,90 @@ describe('Lista y mapa juntos', () => {
     simularApi({ '/api/profesionales/filtros': FILTROS, '/api/profesionales': listado([fichaProfesional()]) });
     renderizarApp('/profesionales');
     expect(await screen.findByRole('alert')).toHaveTextContent('Mapa no disponible');
-    expect(screen.getByRole('link', { name: 'Ana Demo' })).toHaveAttribute('href', '/profesionales/1');
+    expect(screen.getByRole('link', { name: 'Ver perfil de Ana Demo' })).toHaveAttribute('href', '/profesionales/1');
+  });
+});
+
+test('el gimnasio elegido en el mapa aparece resaltado en cualquier página de la lista, sin duplicarse', async () => {
+  sessionStorage.setItem('fitsearch_sesion', JSON.stringify(SESION));
+  simularMapLibre();
+  const gimnasio = (id, nombre, ubicacionLng) => ({ id, nombre, comuna: 'Providencia', direccion: 'Av. Los Leones 25',
+    ubicacionLat: -33.4263, ubicacionLng, planes: [], servicios: [] });
+  const primero = gimnasio(1, 'Gimnasio Alameda', -70.611);
+  const segundo = gimnasio(2, 'Gimnasio Parque', -70.618);
+  const fetch = simularApi({
+    '/api/establecimientos/filtros': { comunas: ['Providencia'], regiones: [] },
+    '/api/establecimientos/mapa': { establecimientos: [primero, segundo], total: 13 },
+    '/api/establecimientos': (url) => {
+      const pagina = Number(new URL(url, 'https://fitsearch.test').searchParams.get('pagina') || 1);
+      return [200, { establecimientos: [pagina === 1 ? primero : segundo], pagina, total: 13, totalPaginas: 2, hayMas: pagina === 1 }];
+    },
+  });
+  renderizarApp('/gimnasios');
+  const marcadorParque = await screen.findByRole('button', { name: /^Gimnasio Parque,/ });
+  const pedidosDelMapa = llamadasA(fetch, '/api/establecimientos/mapa').length;
+  expect(screen.queryByRole('article', { name: 'Gimnasio Parque' })).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole('button', { name: /^Gimnasio Alameda,/ }));
+  const tarjetaAlameda = screen.getByRole('article', { name: 'Gimnasio Alameda' });
+  expect(tarjetaAlameda).toHaveClass('tarjeta-profesional--seleccionada');
+
+  await userEvent.click(marcadorParque);
+  const tarjetaParque = screen.getByRole('article', { name: 'Gimnasio Parque' });
+  expect(tarjetaParque).toHaveClass('tarjeta-profesional--seleccionada');
+  expect(tarjetaAlameda).not.toHaveClass('tarjeta-profesional--seleccionada');
+  expect(screen.getAllByRole('article')[0]).toBe(tarjetaParque);
+  expect(screen.getByText('Página 1 de 2')).toBeInTheDocument();
+  const detalle = screen.getByRole('region', { name: 'Gimnasio Parque' });
+  await userEvent.click(within(detalle).getByRole('button', { name: 'Ver en la lista' }));
+  expect(tarjetaParque).toHaveFocus();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+  await screen.findByText('Página 2 de 2');
+  expect(screen.getAllByRole('article', { name: 'Gimnasio Parque' })).toHaveLength(1);
+  expect(screen.getByRole('article', { name: 'Gimnasio Parque' })).toHaveClass('tarjeta-profesional--seleccionada');
+  expect(llamadasA(fetch, '/api/establecimientos/mapa')).toHaveLength(pedidosDelMapa);
+
+  await userEvent.click(within(detalle).getByRole('button', { name: 'Cerrar detalle' }));
+  expect(screen.getByRole('article', { name: 'Gimnasio Parque' })).not.toHaveClass('tarjeta-profesional--seleccionada');
+});
+
+// SC-49 (feedback de usuaria): un profesional que atiende en varios lugares tiene un marcador por lugar, «Ver en el mapa»
+// los encuadra todos y el detalle ofrece «Ver horas en…» para cada lugar.
+describe('varios lugares de atención', () => {
+  const SAN_ANTONIO = { id: 8, nombre: 'Consulta San Antonio', comuna: 'San Antonio', direccion: 'Av. Barros Luco 1500', ubicacionLat: -33.5927, ubicacionLng: -71.6127 };
+  const conLugares = fichaProfesional({ id: 4, nombre: 'Ana Demo', comuna: 'Melipilla', direccion: 'Ortúzar 450', ubicacionLat: -33.686, ubicacionLng: -71.215, lugares: [SAN_ANTONIO] });
+
+  test('dibuja un marcador por lugar, todos marcados juntos, y avisa qué lugar se eligió', async () => {
+    const registro = simularMapLibre();
+    const onSeleccionar = vi.fn();
+    const { rerender } = render(mapa({ profesionales: [conLugares], onSeleccionar }));
+    await waitFor(() => expect(registro.marcadores).toHaveLength(2));
+    expect(registro.marcadores.map((m) => m.posicion)).toEqual([[-71.215, -33.686], [-71.6127, -33.5927]]);
+    const segundo = screen.getByRole('button', { name: /Ana Demo, Nutrición, Consulta San Antonio en San Antonio/ });
+    await userEvent.click(segundo);
+    expect(onSeleccionar).toHaveBeenLastCalledWith(4, 8);
+    rerender(mapa({ profesionales: [conLugares], onSeleccionar, seleccionadoId: 4 }));
+    // Al cambiar la lista se vuelven a crear: se revisan los dos marcadores vigentes.
+    expect(registro.marcadores.slice(-2).every((m) => m.elemento.classList.contains('marcador-mapa--seleccionado'))).toBe(true);
+    // «Ver en el mapa» desde la lista encuadra todos sus lugares.
+    registro.fitBounds.mockClear();
+    rerender(mapa({ profesionales: [conLugares], onSeleccionar, seleccionadoId: 4, centrar: { id: 4 } }));
+    await waitFor(() => expect(registro.fitBounds).toHaveBeenCalled());
+  });
+
+  test('el detalle ofrece ver las horas de cada lugar por separado', async () => {
+    simularApi({ '/api/profesionales/4/disponibilidades': { horarios: [
+      { id: 1, fecha: '2099-10-15', horaInicio: '09:00', horaFin: '10:00', ubicacionId: null },
+      { id: 2, fecha: '2099-10-16', horaInicio: '09:00', horaFin: '10:00', ubicacionId: 8 },
+      { id: 3, fecha: '2099-10-17', horaInicio: '09:00', horaFin: '10:00', ubicacionId: 8 },
+    ] } });
+    render(<MemoryRouter><DetalleEnMapa profesional={conLugares} desde="/profesionales" onCerrar={() => {}} /></MemoryRouter>);
+    expect(screen.getByText('Atiende en 2 lugares: Melipilla, San Antonio.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver horas en Melipilla' })).toHaveAttribute('href', '/profesionales/4?lugar=principal');
+    expect(screen.getByRole('link', { name: 'Ver horas en San Antonio' })).toHaveAttribute('href', '/profesionales/4?lugar=8');
+    expect(await screen.findByText('2 horas disponibles')).toBeInTheDocument();
+    expect(screen.getByText('1 hora disponible')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Ver ficha y reservar' })).not.toBeInTheDocument();
   });
 });

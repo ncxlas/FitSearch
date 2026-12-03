@@ -32,4 +32,8 @@ async function calificacion(profesionalId) {
   return { promedio: promedio.puntaje, cantidad: cantidad._all };
 }
 
-module.exports = { fichaDe, reservas, calificacion };
+// Revisión del PO del 02-12-2026: las estrellas y la fecha de cada reseña, para los gráficos del asistente del profesional
+// (sin comentarios ni autores).
+const resenas = (profesionalId) => prisma.resena.findMany({ where: { profesionalId }, select: { puntaje: true, fechaCreacion: true } });
+
+module.exports = { fichaDe, reservas, calificacion, resenas };

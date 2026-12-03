@@ -10,6 +10,8 @@ import { useSesion } from '../context/SesionContext.jsx';
 import { solicitar } from '../services/api.js';
 import { BotonCompartir } from '../components/compartir/CompartirProgreso.jsx';
 import { EnviarPlan, PlanAdjunto } from '../components/mensajes/PlanesPorChat.jsx';
+import DocumentoAdjunto from '../components/documentos/DocumentoAdjunto.jsx';
+import SubirDocumento from '../components/documentos/SubirDocumento.jsx';
 
 import './Mensajes.css';
 import Avatar from '../components/Avatar.jsx';
@@ -136,7 +138,7 @@ function AvisoReserva({ elemento, nombre, profesional, palabras, destacado }) {
 
 // Mensajes agrupados por día (hora de Chile), con los propios a la derecha. Si se eligió un resultado de la búsqueda,
 // el chat se desplaza hasta él y lo destaca; si no, queda abajo, en lo más reciente.
-function Hilo({ elementos, nombre, profesional, palabras, destacado, chatId, recibePlanes, onCambio }) {
+function Hilo({ elementos, nombre, profesional, palabras, destacado, chatId, recibePlanes, onCambio, rutaDocumentos }) {
   // Se desplaza solo la lista (no la ventana): scrollIntoView movería también la página en el celular.
   // Mientras la persona esté al final, el chat sigue pegado abajo aunque cambie el alto (fuentes que cargan, la barra de
   // eliminar o buscar que se abre); si subió a leer algo, no se la mueve.
@@ -187,8 +189,11 @@ function Hilo({ elementos, nombre, profesional, palabras, destacado, chatId, rec
                 <span className="solo-lector">{e.mensaje.propio ? 'Tú' : nombre}: </span>
                 {/* Un plan enviado sin mensaje no repite su texto automático: la tarjeta ya dice qué es. */}
                 {!e.mensaje.adjunto?.automatico && <p><Texto texto={e.texto} palabras={palabras} /></p>}
-                {/* SC-46: un plan enviado por el profesional, que la persona guarda en sus planes. */}
-                {e.mensaje.adjunto && (
+                {/* SC-46: un plan enviado por el profesional, que la persona guarda en sus planes. SC-49: un documento, que quien
+                    lo recibe guarda en sus documentos. */}
+                {e.mensaje.adjunto?.tipo === 'documento' ? (
+                  <DocumentoAdjunto chatId={chatId} mensaje={e.mensaje} otro={nombre} rutaDocumentos={rutaDocumentos} onGuardado={onCambio} />
+                ) : e.mensaje.adjunto && (
                   <PlanAdjunto chatId={chatId} mensaje={e.mensaje} puedeGuardar={recibePlanes && !e.mensaje.propio} nombreCliente={nombre} onGuardado={onCambio} />
                 )}
                 <time dateTime={e.fecha}>{HORA.format(new Date(e.fecha))}{e.mensaje.propio && e.mensaje.leido ? ' · Leído' : ''}</time>
@@ -233,8 +238,10 @@ function Resultados({ resultados, consulta, nombre, onElegir }) {
   );
 }
 
-function Redactar({ chatId, onEnviado }) {
+function Redactar({ chatId, destinatario, onEnviado }) {
   const [texto, setTexto] = useState('');
+  // SC-49: adjuntar un documento (receta, licencia, examen…) al chat.
+  const [adjuntando, setAdjuntando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const campo = useRef(null);
@@ -257,6 +264,10 @@ function Redactar({ chatId, onEnviado }) {
   return (
     <form className="redactar" onSubmit={enviar}>
       <Alerta>{error}</Alerta>
+      <button type="button" className="boton-icono redactar__adjuntar" aria-label="Enviar un documento" title="Enviar un documento" onClick={() => setAdjuntando(true)}>
+        <Icono nombre="documento" tamano={20} />
+      </button>
+      {adjuntando && <SubirDocumento chatId={chatId} destinatario={destinatario} onCerrar={() => setAdjuntando(false)} onListo={() => onEnviado()} />}
       <label htmlFor="texto-mensaje" className="solo-lector">Escribe un mensaje</label>
       <textarea id="texto-mensaje" ref={campo} className="campo__control redactar__campo" rows={1} maxLength={limites.max} value={texto}
         placeholder="Escribe un mensaje" onChange={(e) => setTexto(e.target.value)}
@@ -398,9 +409,12 @@ export function ChatAbierto({ base, datos, profesional, onEnviado, onEliminado, 
       {enResultados
         ? <Resultados resultados={resultados} consulta={consulta} nombre={con.nombre}
           onElegir={(clave) => { setDestacado(clave); setVerResultados(false); }} />
+        // Revisión del 28-11-2026: lo guardado queda en la ficha de la pareja (la del usuario con su profesional o el
+        // historial del cliente que ve el profesional).
         : <Hilo elementos={elementos} nombre={con.nombre} profesional={profesional} palabras={palabras} destacado={destacado}
+          rutaDocumentos={con.profesionalId ? `/citas/profesional/${con.profesionalId}` : `/profesional/clientes/${con.clienteId}`}
           chatId={chat.id} recibePlanes={Boolean(con.profesionalId)} onCambio={onEnviado} />}
-      <Redactar chatId={chat.id} onEnviado={onEnviado} />
+      <Redactar chatId={chat.id} destinatario={con.nombre} onEnviado={onEnviado} />
     </>
   );
 }

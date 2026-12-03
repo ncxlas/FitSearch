@@ -1,6 +1,7 @@
 // Ubicación del navegador para buscar por cercanía (FS-HU-05). Se pide solo cuando la persona elige
-// una distancia o "Más cercanos", se redondea a 3 decimales (unos 100 m) y se guarda solo en memoria:
-// nunca en la URL, en el navegador ni en la base de datos (DAS, D23).
+// una distancia o "Más cercanos", o toca «Ir a mi ubicación» en la esquina del mapa (03-12-2026), se redondea a
+// 3 decimales (unos 100 m) y se guarda solo en memoria: nunca en la URL, en el navegador ni en la base de datos (DAS, D23).
+// Si ya dio permiso antes, el mapa la marca al entrar sin volver a preguntar.
 let ubicacionActual = null;
 
 const redondear = (valor) => Math.round(valor * 1000) / 1000;

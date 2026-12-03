@@ -44,7 +44,7 @@ function lineasDeSalud(salud) {
   if (!salud) return ['Información de salud: todavía no la completa'];
   const nombres = (catalogo, valores) => lista(valores).map((valor) => etiqueta(catalogo, valor)).join(', ') || 'no indica';
   return [
-    `Condiciones médicas: ${nombres(reglasSalud.condicionesMedicas, salud.condicionesMedicas)}`,
+    `Condiciones médicas: ${nombres(reglasSalud.condicionesMedicas, salud.condicionesMedicas)}${salud.condicionOtra ? ` (otra: ${salud.condicionOtra})` : ''}`,
     `Medicamentos: ${salud.tomaMedicamentos ? nombres(reglasSalud.medicamentos, salud.medicamentos) : 'no toma'}`,
     `Alergias: ${nombres(reglasSalud.alergias, salud.alergias)}`,
   ];

@@ -135,3 +135,34 @@
   .agenda-semanal__esqueleto { animation: none; }
   .agenda-semanal__pestana { transition: none; }
 }
+
+/* Filtro por lugar del calendario (SC-49, revisión del 28-11-2026). Revisión del PO del 01-12-2026: con el mismo estilo
+   de las pestañas de la agenda (riel gris y la opción elegida en blanco) y la muestra del color de cada lugar; ocupa
+   todo el ancho de la barra. Antes usaba .chip, que en esta pantalla no siempre tenía estilo. */
+.agenda-semanal__lugares {
+  grid-column: 1 / -1; justify-self: start; display: flex; flex-wrap: wrap; gap: 0.25rem; max-width: 100%;
+  padding: 0.25rem; border-radius: 12px; background: light-dark(#e3ebf2, var(--color-info-fondo));
+}
+.agenda-semanal__lugar {
+  display: inline-flex; align-items: center; gap: 0.45rem; min-width: 0; max-width: 100%; min-height: 2.25rem; padding: 0 0.85rem;
+  border: 0; border-radius: 9px; font: inherit; font-size: 0.85rem; font-weight: 600; white-space: nowrap;
+  color: var(--color-texto-secundario); background: transparent; cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+.agenda-semanal__lugar[aria-pressed='true'] { color: var(--color-primario-oscuro); background: var(--color-superficie); box-shadow: 0 1px 3px rgb(6 38 63 / 14%); }
+.agenda-semanal__lugar:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 1px; }
+@media (hover: hover) and (pointer: fine) {
+  .agenda-semanal__lugar:not([aria-pressed='true']):hover { color: var(--color-primario-oscuro); background: light-dark(rgb(255 255 255 / 55%), var(--color-superficie)); }
+}
+.agenda-semanal__direccion { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-texto-secundario); font-weight: 400; }
+@media (max-width: 39.99rem) { .agenda-semanal__direccion { display: none; } }
+@media (prefers-reduced-motion: reduce) { .agenda-semanal__lugar { transition: none; } }
+
+/* Revisión del PO del 02-12-2026: aviso de horarios antiguos que terminan después de las 21:00. */
+.agenda-semanal__aviso-hora {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin: 0 0 0.75rem; padding: 0.6rem 0.8rem;
+  border-radius: var(--radio-control); border: 1px solid var(--color-borde); background: var(--color-superficie-suave);
+  font-size: 0.86rem; color: var(--color-texto);
+}
+.agenda-semanal__aviso-hora .icono { flex: none; color: var(--color-texto-secundario); }
+.agenda-semanal__aviso-hora span { flex: 1 1 16rem; }

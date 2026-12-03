@@ -1,10 +1,18 @@
 const prisma = require('./prisma');
 const ErrorHttp = require('../utils/ErrorHttp');
+const { agenda: reglasAgenda } = require('../../../shared/reglas.json');
+
+// Revisión del PO del 02-12-2026: un horario publicado antes del límite de las 21:00 que termina después ya no se ofrece
+// ni se puede reservar (el profesional lo sigue viendo en su agenda).
+const despuesDelLimite = (horaFin) => horaFin.toISOString().slice(11, 16) > reglasAgenda.horaMaxima;
 const ACTIVOS = ['pendiente', 'confirmada'];
+const lugares = require('../services/lugarAtencion.service');
 const reservaInclude = {
   usuario: { select: { id: true, nombre: true } },
   disponibilidad: {
     include: {
+      // SC-49: lugar de la cita, si no es el principal.
+      ubicacion: { select: { nombre: true, comuna: true, direccion: true } },
       profesional: {
         include: { usuario: { select: { nombre: true, activo: true } } },
       },
@@ -85,8 +93,10 @@ async function listarDisponibilidad(usuario, profesionalId, fechaDesde) {
     }),
     profesionalId ? bloqueosDesde(prisma, f.id, fechaDesde) : [],
   ]);
-  // Quien reserva no ve los horarios de las fechas bloqueadas; el profesional sí (los ve en su agenda).
-  return bloqueos.length ? bloques.filter((b) => !dentroDe(b.fecha, bloqueos)) : bloques;
+  // Quien reserva no ve los horarios de las fechas bloqueadas ni los que terminan después de las 21:00; el profesional sí
+  // (los ve en su agenda). La hora se compara aquí: en MySQL, comparar una columna TIME con una fecha le suma el día de hoy.
+  const visibles = profesionalId ? bloques.filter((b) => !despuesDelLimite(b.horaFin)) : bloques;
+  return bloqueos.length ? visibles.filter((b) => !dentroDe(b.fecha, bloqueos)) : visibles;
 }
 async function guardarDisponibilidad(usuarioId, id, datos) {
   return prisma.$transaction(
@@ -118,6 +128,8 @@ async function guardarDisponibilidad(usuarioId, id, datos) {
           409,
           'Ese día está bloqueado en tu agenda. Quita el bloqueo para publicar horarios',
         );
+      // SC-49: el lugar debe ser suyo; el choque se revisa contra los horarios de todos sus lugares.
+      await lugares.exigirPropio(tx, f.id, datos.ubicacionId);
       const superpuestos = await SUPERPUESTOS(
         tx,
         f.id,
@@ -129,7 +141,7 @@ async function guardarDisponibilidad(usuarioId, id, datos) {
       if (superpuestos.length)
         throw new ErrorHttp(
           409,
-          'Este horario se superpone con otro bloque publicado',
+          'Este horario se superpone con otro bloque publicado (en cualquiera de tus lugares de atención)',
         );
       return id
         ? tx.disponibilidad.update({
@@ -191,13 +203,26 @@ function listarReservas(usuario) {
     ],
   });
 }
+// SC-49: la persona debe tener su RUT en la cuenta para reservar; si lo indica ahora, se guarda (único entre cuentas de
+// usuario).
+const RUT_REQUERIDO = 'Ingresa tu RUT para reservar: el profesional lo necesita para identificarte';
+const RUT_REPETIDO = 'Ese RUT ya está registrado en otra cuenta de usuario';
+async function asegurarRut(tx, usuarioId, rut) {
+  const cuenta = await tx.datosCuenta.findUnique({ where: { usuarioId }, select: { rut: true } });
+  if (cuenta?.rut) return;
+  if (!rut) throw new ErrorHttp(400, RUT_REQUERIDO, { rut: RUT_REQUERIDO, motivo: 'rut_requerido' });
+  const otra = await tx.datosCuenta.findFirst({ where: { rut, NOT: { usuarioId } }, select: { usuarioId: true } });
+  if (otra) throw new ErrorHttp(409, RUT_REPETIDO, { rut: RUT_REPETIDO, motivo: 'rut_repetido' });
+  await tx.datosCuenta.upsert({ where: { usuarioId }, create: { usuarioId, rut }, update: { rut } });
+}
 async function crearReserva(
   usuarioId,
-  { disponibilidadId, mensaje, modalidad, primeraVisita },
+  { disponibilidadId, mensaje, modalidad, primeraVisita, rut },
   esFuturo,
 ) {
   return prisma.$transaction(
     async (tx) => {
+      await asegurarRut(tx, usuarioId, rut);
       const b = await tx.disponibilidad.findUnique({
         where: { id: disponibilidadId },
       });
@@ -216,6 +241,7 @@ async function crearReserva(
       });
       if (
         actual.retirado ||
+        despuesDelLimite(actual.horaFin) ||
         !actual.profesional.usuario.activo ||
         actual.profesional.usuario.rol.nombre !== 'profesional' ||
         !esFuturo(instante(actual)) ||
@@ -313,6 +339,32 @@ async function cambiarReserva(usuario, id, estado, esFuturo) {
     { isolationLevel: 'ReadCommitted' },
   );
 }
+// SC-49: la persona confirma que asistirá a una cita confirmada y futura. Devuelve si la confirmación es nueva (para avisar al
+// profesional una sola vez); repetirla no cambia nada.
+async function confirmarAsistencia(usuario, id, esFuturo) {
+  return prisma.$transaction(
+    async (tx) => {
+      const r = await tx.reserva.findUnique({ where: { id }, include: reservaInclude });
+      if (!r || r.usuarioId !== usuario.id) throw new ErrorHttp(404, 'No encontramos esta cita');
+      const [actual] =
+        await tx.$queryRaw`SELECT estado, asistencia_confirmada AS confirmada FROM reservas WHERE id = ${id} FOR UPDATE`;
+      if (actual.estado === 'pendiente')
+        throw new ErrorHttp(409, 'El profesional todavía no confirma esta cita. Podrás confirmar tu asistencia cuando la confirme');
+      if (actual.estado !== 'confirmada')
+        throw new ErrorHttp(409, 'La cita está cancelada');
+      if (!esFuturo(instante(r.disponibilidad)))
+        throw new ErrorHttp(409, 'La cita ya pasó; se conserva en tu historial');
+      if (actual.confirmada) return { reserva: r, nueva: false };
+      const reserva = await tx.reserva.update({
+        where: { id },
+        data: { asistenciaConfirmadaEn: new Date() },
+        include: reservaInclude,
+      });
+      return { reserva, nueva: true };
+    },
+    { isolationLevel: 'ReadCommitted' },
+  );
+}
 // Varios bloques del mismo día de una vez (p. ej., 09:00 a 13:00 en bloques de 45 minutos). Se publican los que no
 // chocan con otro horario y se informan los omitidos; si el día está bloqueado no se publica ninguno.
 async function guardarSerie(usuarioId, bloques) {
@@ -325,6 +377,7 @@ async function guardarSerie(usuarioId, bloques) {
           409,
           'Ese día está bloqueado en tu agenda. Quita el bloqueo para publicar horarios',
         );
+      await lugares.exigirPropio(tx, f.id, bloques[0].ubicacionId);
       const creados = [];
       const omitidos = [];
       for (const datos of bloques) {
@@ -354,7 +407,7 @@ async function guardarSerie(usuarioId, bloques) {
 // uno, los bloqueos que la tocan y cuántas personas esperan una hora.
 async function semana(usuarioId, desde, hasta) {
   const f = await propia(prisma, usuarioId);
-  const [bloques, bloqueos, enEspera] = await Promise.all([
+  const [bloques, bloqueos, enEspera, otros] = await Promise.all([
     prisma.disponibilidad.findMany({
       where: {
         profesionalId: f.id,
@@ -367,7 +420,8 @@ async function semana(usuarioId, desde, hasta) {
       include: {
         reservas: {
           where: { estado: { in: ACTIVOS } },
-          include: { usuario: { select: { id: true, nombre: true } } },
+          // SC-49: el profesional ve el RUT de la persona para identificarla (recetas, licencias, exámenes).
+          include: { usuario: { select: { id: true, nombre: true, datosCuenta: { select: { rut: true } } } } },
           take: 1,
         },
         _count: { select: { reservas: true } },
@@ -383,8 +437,9 @@ async function semana(usuarioId, desde, hasta) {
       orderBy: { fechaInicio: 'asc' },
     }),
     prisma.listaEspera.count({ where: { profesionalId: f.id } }),
+    prisma.ubicacionProfesional.findMany({ where: { profesionalId: f.id, activa: true }, orderBy: { id: 'asc' } }),
   ]);
-  return { bloques, bloqueos, enEspera, modalidad: f.modalidad };
+  return { bloques, bloqueos, enEspera, modalidad: f.modalidad, principal: { comuna: f.comuna, direccion: f.direccion }, lugares: otros };
 }
 async function listarBloqueos(usuarioId, desde) {
   const f = await propia(prisma, usuarioId);
@@ -454,6 +509,7 @@ module.exports = {
   listarReservas,
   crearReserva,
   cambiarReserva,
+  confirmarAsistencia,
   semana,
   listarBloqueos,
   crearBloqueo,

@@ -67,9 +67,10 @@ describe('FS-HU-16: continuar con Google', () => {
     renderizarApp('/iniciar-sesion');
     await elegirCuenta();
 
-    expect(await screen.findByText(/Tu cuenta fue creada con Google/)).toBeInTheDocument();
     // El tipo de cuenta no lo decide Google: lo elige la persona en "Elegir perfil" (DAS, D25).
     expect(await screen.findByRole('heading', { name: '¿Cómo quieres usar FitSearch?' })).toBeInTheDocument();
+    // Sin el aviso verde de cuenta creada en esa pantalla (03-12-2026).
+    expect(screen.queryByText(/Tu cuenta fue creada con Google/)).not.toBeInTheDocument();
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ credencial: 'token-de-google', recordar: false });
     // Sin "Recordarme" la sesión no debe sobrevivir al cierre del navegador.
     expect(localStorage.getItem('fitsearch_sesion')).toBeNull();

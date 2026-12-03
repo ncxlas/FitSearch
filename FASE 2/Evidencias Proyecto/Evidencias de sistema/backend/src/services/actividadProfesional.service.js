@@ -4,6 +4,8 @@
 const modelo = require('../models/actividadProfesional.model');
 const fotos = require('../models/foto.model');
 const ErrorHttp = require('../utils/ErrorHttp');
+const prisma = require('../models/prisma');
+const documentos = require('./documentoUsuario.service');
 const { fotoUrlConClave } = require('../utils/fotos');
 const { fechaEnChile, horaEnChile, sumarDias, lunesDeLaSemana } = require('../utils/fechaChile');
 
@@ -92,7 +94,20 @@ async function historialCliente(usuarioId, clienteId, ahora = new Date()) {
   const filas = await modelo.reservas(profesionalId, clienteId);
   if (!filas.length) throw new ErrorHttp(404, 'No encontramos a esta persona entre tus clientes');
   const [cliente] = await conFotos(agruparPorCliente(filas, ahoraEnChile(ahora)));
-  return { cliente: resumenCliente(cliente), citas: cliente.citas, zonaHoraria: ZONA };
+  return { cliente: resumenCliente(cliente), citas: cliente.citas, zonaHoraria: ZONA, ...await documentacion(usuarioId, profesionalId, clienteId) };
+}
+
+// SC-49 (revisión del 28-11-2026): la documentación con ese cliente, ordenada por fecha (la que se enviaron por el chat
+// y la que el profesional guardó), y el chat de la pareja para enviarle un documento desde aquí. Como ya hay reservas, el
+// chat se crea si aún no existía (igual que al abrir Mensajes).
+async function documentacion(usuarioId, profesionalId, clienteId) {
+  const chat = await prisma.chatCita.upsert({
+    where: { usuarioId_profesionalId: { usuarioId: clienteId, profesionalId } },
+    create: { usuarioId: clienteId, profesionalId },
+    update: {},
+    select: { id: true, borradoUsuarioHasta: true, borradoProfesionalHasta: true },
+  });
+  return { chatId: chat.id, documentos: await documentos.documentosDePareja({ id: usuarioId }, { chat, lado: 'profesional' }) };
 }
 
 const fechaCreacionEnChile = (c) => fechaEnChile(new Date(c.fechaCreacion));

@@ -26,10 +26,11 @@ beforeEach(() => {
 });
 
 describe('acceso', () => {
-  test('sin sesión responde 401 y un profesional recibe 403', async () => {
+  // Revisión del PO del 01 y 02-12-2026: el profesional y el administrador también tienen asistente; no deciden permiso de perfil.
+  test('sin sesión responde 401 y solo el usuario decide el permiso de perfil', async () => {
     expect((await request(app).get('/api/asistente/conversaciones')).status).toBe(401);
-    expect((await conSesion(request(app).get('/api/asistente/conversaciones'), 'profesional')).status).toBe(403);
-    expect((await conSesion(request(app).post('/api/asistente/conversaciones'), 'profesional').send({ mensaje: 'Hola' })).status).toBe(403);
+    expect((await conSesion(request(app).put('/api/asistente/permiso-perfil'), 'profesional').send({ permiso: 'perfil' })).status).toBe(403);
+    expect((await conSesion(request(app).put('/api/asistente/permiso-perfil'), 'administrador').send({ permiso: 'perfil' })).status).toBe(403);
   });
 });
 
@@ -463,8 +464,19 @@ describe('mejora del asistente (SC-47)', () => {
       expect(modelo.actualizarMensaje).not.toHaveBeenCalled();
     });
 
-    test('solo cuentas de usuario', async () => {
-      expect((await conSesion(request(app).patch('/api/asistente/mensajes/12'), 'profesional').send({ valoracion: 1 })).status).toBe(403);
+    // Revisión del PO del 02-12-2026: si no sirvió, el motivo y un comentario; al cambiar a útil se borran.
+    test('una respuesta no útil guarda su motivo y su comentario; al marcarla útil se borran', async () => {
+      modelo.mensajeDelAsistente.mockResolvedValue({ id: 12, especialidad: null, valoracion: -1, motivoValoracion: 'incorrecta', comentarioValoracion: 'x' });
+      modelo.actualizarMensaje.mockImplementation(async (id, datos) => ({ id, remitente: 'asistente', contenido: 'Hola', fecha, ...datos }));
+      const valorar = (cuerpo) => conSesion(request(app).patch('/api/asistente/mensajes/12')).send(cuerpo);
+      expect((await valorar({ valoracion: -1, motivoValoracion: 'no_respondio', comentarioValoracion: '  Quería saber de horarios  ' })).status).toBe(200);
+      expect(modelo.actualizarMensaje).toHaveBeenLastCalledWith(12, { valoracion: -1, motivoValoracion: 'no_respondio', comentarioValoracion: 'Quería saber de horarios' });
+      await valorar({ valoracion: 1 });
+      expect(modelo.actualizarMensaje).toHaveBeenLastCalledWith(12, { valoracion: 1, motivoValoracion: null, comentarioValoracion: null });
+      expect((await valorar({ motivoValoracion: 'inventado' })).status).toBe(400);
+      expect((await valorar({ comentarioValoracion: 'x'.repeat(301) })).status).toBe(400);
+      modelo.mensajeDelAsistente.mockResolvedValue({ id: 12, especialidad: null, valoracion: 1 });
+      expect((await valorar({ motivoValoracion: 'incorrecta' })).status).toBe(409);
     });
   });
 
@@ -592,5 +604,174 @@ describe('mejora del asistente (SC-47)', () => {
       expect(res.status).toBe(201);
       expect(res.headers['content-type']).toMatch(/json/);
     });
+  });
+});
+
+// Revisión del PO del 01-12-2026: asistente del profesional, con sus instrucciones y su agenda real.
+describe('asistente del profesional', () => {
+  const agenda = require('../../src/services/agenda.service');
+  const crearConRespuesta = () => modelo.crearConversacion.mockImplementation(async (usuarioId, titulo, mensajes) => ({
+    ...conversacion({ titulo }), mensajes: mensajes.map((m, i) => ({ ...m, id: 40 + i, fecha: m.fecha ?? fecha })),
+  }));
+
+  test('su estado no trae permiso de perfil y su historial es el propio', async () => {
+    modelo.usoDelDia.mockResolvedValue(2);
+    modelo.listarConversaciones.mockResolvedValue([]);
+    const estado = await conSesion(request(app).get('/api/asistente/estado'), 'profesional');
+    expect(estado.body).toEqual({ modo: 'simulado', limiteDiario: 30, restantesHoy: 28, permisoPerfil: null });
+    expect((await conSesion(request(app).get('/api/asistente/conversaciones'), 'profesional')).status).toBe(200);
+    expect(modelo.listarConversaciones).toHaveBeenCalledWith(1, expect.any(Number));
+  });
+
+  test('«¿Qué tengo hoy?» responde con su agenda real, armada en el backend', async () => {
+    crearConRespuesta();
+    const hoy = agenda.ahoraChile().fecha;
+    jest.spyOn(agenda, 'listarReservas').mockResolvedValue({ reservas: [
+      { id: 1, estado: 'confirmada', modalidad: 'presencial', horario: { fecha: hoy, horaInicio: '23:58' }, usuario: { id: 7, nombre: 'Ana Pérez' }, lugarCita: { nombre: 'Lugar principal' }, mensajesNoLeidos: 2 },
+      { id: 2, estado: 'pendiente', modalidad: 'online', horario: { fecha: '2099-01-05', horaInicio: '10:00' }, usuario: { id: 8, nombre: 'Bruno Díaz' }, lugarCita: null, mensajesNoLeidos: 0 },
+      { id: 3, estado: 'cancelada', modalidad: 'presencial', horario: { fecha: hoy, horaInicio: '09:00' }, usuario: { id: 9, nombre: 'Carla Soto' }, lugarCita: null, mensajesNoLeidos: 0 },
+    ] });
+    const res = await conSesion(request(app).post('/api/asistente/conversaciones'), 'profesional').send({ mensaje: '¿Qué tengo hoy?' });
+    expect(res.status).toBe(201);
+    const { contenido, especialidad, gimnasios } = res.body.mensajes.at(-1);
+    expect(contenido).toMatch(/^Hoy tienes 1 cita:\n- 23:58 · Ana Pérez \(confirmada · Lugar principal\)/);
+    expect(contenido).toMatch(/Tienes 1 reserva por confirmar: Bruno Díaz, el .+ a las 10:00\. Confírmalas en Agenda › Reservas › Por confirmar\./);
+    expect(contenido).toMatch(/Tienes 2 mensajes sin leer de tus clientes en Mensajes\./);
+    expect(contenido).not.toMatch(/Carla/);
+    expect([especialidad, gimnasios]).toEqual([null, false]);
+    expect(agenda.listarReservas).toHaveBeenCalledWith({ id: 1, rol: 'profesional' });
+  });
+
+  test('una pregunta de uso recibe la respuesta del asistente del profesional, sin recomendaciones', async () => {
+    crearConRespuesta();
+    const responder = jest.spyOn(proveedor, 'responder').mockResolvedValue({ contenido: 'Ve a Agenda › Calendario › Publicar horarios.', especialidad: null, gimnasios: false });
+    const res = await conSesion(request(app).post('/api/asistente/conversaciones'), 'profesional').send({ mensaje: '¿Cómo publico mis horarios?' });
+    expect(res.status).toBe(201);
+    expect(res.body.mensajes.at(-1)).toMatchObject({ contenido: 'Ve a Agenda › Calendario › Publicar horarios.', especialidad: null, gimnasios: false });
+    // Revisión del PO del 02-12-2026: el modelo recibe la fecha y la hora de hoy en Chile para entender «el lunes» o «el 21».
+    expect(responder).toHaveBeenCalledWith([{ remitente: 'usuario', contenido: '¿Cómo publico mis horarios?' }], [], {
+      espacio: 'profesional', perfil: expect.stringMatching(/^\S+ \d+ de \S+ de \d{4} \(\d{4}-\d{2}-\d{2}\), \d{2}:\d{2} en Chile\.$/),
+    });
+  });
+
+  // Revisión del PO del 02-12-2026: responde lo que se preguntó (no siempre «hoy no tienes citas»), con gráficos y con
+  // sugerencias para seguir; si algo no se puede leer, lo dice sin error.
+  const sumarDias = (dia, dias) => new Date(Date.parse(`${dia}T00:00:00Z`) + dias * 86400000).toISOString().slice(0, 10);
+  const reserva = (extra) => ({
+    id: 1, estado: 'confirmada', modalidad: 'presencial', usuario: { id: 7, nombre: 'victoria figueroa' }, lugarCita: { nombre: 'Lugar principal' },
+    mensajesNoLeidos: 0, fechaCreacion: '2026-11-30T12:00:00.000Z', ...extra,
+  });
+
+  test('«¿Cuál es mi próxima cita?» responde la más cercana aunque sea en 19 días, y guarda cómo seguir', async () => {
+    let guardados;
+    modelo.crearConversacion.mockImplementation(async (usuarioId, titulo, mensajes) => {
+      guardados = mensajes;
+      return { ...conversacion({ titulo }), mensajes: mensajes.map((m, i) => ({ ...m, id: 40 + i, fecha: m.fecha ?? fecha })) };
+    });
+    const hoy = agenda.ahoraChile().fecha;
+    jest.spyOn(agenda, 'listarReservas').mockResolvedValue({ reservas: [reserva({ horario: { fecha: sumarDias(hoy, 19), horaInicio: '22:22' } })] });
+    const res = await conSesion(request(app).post('/api/asistente/conversaciones'), 'profesional').send({ mensaje: '¿Cuál es mi próxima cita?' });
+    expect(res.status).toBe(201);
+    const respuesta = res.body.mensajes.at(-1);
+    expect(respuesta.contenido).toMatch(/^Tu próxima cita es con Victoria Figueroa el \S+ \d+ de \S+( de \d{4})? a las 22:22, en 19 días\. Está confirmada y es en Lugar principal\. Es la única cita que tienes agendada\.$/);
+    expect(respuesta.sugerencias).toContain('Muéstrame cómo van mis reservas');
+    expect(guardados.at(-1)).toMatchObject({ espacio: 'profesional', sugerencias: respuesta.sugerencias, graficos: null });
+  });
+
+  test('con consultar_agenda responde por el cliente que nombra, y si no lo encuentra lo dice', async () => {
+    crearConRespuesta();
+    const hoy = agenda.ahoraChile().fecha;
+    jest.spyOn(agenda, 'listarReservas').mockResolvedValue({ reservas: [
+      reserva({ id: 1, estado: 'pendiente', horario: { fecha: sumarDias(hoy, 3), horaInicio: '10:00' }, usuario: { id: 8, nombre: 'Bruno Díaz' } }),
+      reserva({ id: 2, horario: { fecha: sumarDias(hoy, 19), horaInicio: '22:22' } }),
+    ] });
+    const responder = jest.spyOn(proveedor, 'responder')
+      .mockResolvedValueOnce({ agenda: { tipo: 'proximas', cliente: 'victoria' } })
+      .mockResolvedValueOnce({ agenda: { tipo: 'proximas', cliente: 'Pedro' } });
+    let res = await conSesion(request(app).post('/api/asistente/conversaciones'), 'profesional').send({ mensaje: 'tengo citas con victoria' });
+    expect(res.body.mensajes.at(-1).contenido).toMatch(/^Tu próxima cita es con Victoria Figueroa .+ a las 22:22, en 19 días\./);
+    expect(res.body.mensajes.at(-1).contenido).not.toMatch(/Bruno/);
+    expect(res.body.mensajes.at(-1).sugerencias).toContain('¿Qué citas he tenido con Victoria?');
+    res = await conSesion(request(app).post('/api/asistente/conversaciones'), 'profesional').send({ mensaje: '¿y con Pedro?' });
+    expect(res.status).toBe(201);
+    expect(res.body.mensajes.at(-1).contenido).toMatch(/^No encontré a «Pedro» entre las personas que han reservado contigo\./);
+    expect(responder).toHaveBeenCalledTimes(2);
+  });
+
+  test('«¿Cómo voy?» responde con sus gráficos y el comentario de FitSearch; si no se pueden calcular, lo dice sin error', async () => {
+    crearConRespuesta();
+    const graficosProfesional = require('../../src/services/graficosProfesional.service');
+    const GRAFICOS = { tema: 'resumen', titulo: 'Así vas', periodo: 'Últimos 30 días', cifras: [], graficos: [], texto: 'En los últimos 30 días tuviste 3 citas realizadas.' };
+    const calcular = jest.spyOn(graficosProfesional, 'graficos').mockResolvedValueOnce(GRAFICOS).mockRejectedValueOnce(new Error('sin base'));
+    let res = await conSesion(request(app).post('/api/asistente/conversaciones'), 'profesional').send({ mensaje: '¿Cómo voy?' });
+    expect(res.body.mensajes.at(-1)).toMatchObject({ contenido: GRAFICOS.texto, graficos: GRAFICOS, destino: null });
+    expect(res.body.mensajes.at(-1).sugerencias).toEqual(['Muéstrame cómo van mis reservas', 'Muéstrame cómo van mis clientes', '¿Cuál es mi próxima cita?']);
+    expect(calcular).toHaveBeenCalledWith(1, 'resumen', expect.any(Date));
+    res = await conSesion(request(app).post('/api/asistente/conversaciones'), 'profesional').send({ mensaje: 'Muéstrame cómo van mis reservas' });
+    expect(res.status).toBe(201);
+    expect(calcular).toHaveBeenLastCalledWith(1, 'reservas', expect.any(Date));
+    expect(res.body.mensajes.at(-1)).toMatchObject({ contenido: expect.stringMatching(/^No pude calcular tus cifras/), graficos: null });
+  });
+
+  test('si el modelo contesta con texto una pregunta clara de su agenda, responde FitSearch; si no puede leerla, lo dice', async () => {
+    crearConRespuesta();
+    const listar = jest.spyOn(agenda, 'listarReservas').mockResolvedValueOnce({ reservas: [] }).mockRejectedValueOnce(new Error('caída'));
+    jest.spyOn(proveedor, 'responder').mockResolvedValue({ contenido: 'Tienes 3 citas el viernes.', especialidad: null, gimnasios: false });
+    let res = await conSesion(request(app).post('/api/asistente/conversaciones'), 'profesional').send({ mensaje: '¿Cuál es mi próxima cita?' });
+    expect(res.body.mensajes.at(-1).contenido).toMatch(/^No tienes citas próximas\. Si quieres recibir reservas, publica horarios en Agenda › Calendario › Publicar horarios\.$/);
+    res = await conSesion(request(app).post('/api/asistente/conversaciones'), 'profesional').send({ mensaje: '¿Qué tengo mañana?' });
+    expect(res.status).toBe(201);
+    expect(res.body.mensajes.at(-1)).toMatchObject({ contenido: expect.stringMatching(/^No pude leer tu agenda en este momento/), sugerencias: ['Llévame a mis reservas'] });
+    expect(listar).toHaveBeenCalledTimes(2);
+  });
+});
+
+// Revisión del PO del 02-12-2026: asistente del administrador, con las cifras de la plataforma, y destinos.
+describe('asistente del administrador', () => {
+  const contexto = require('../../src/services/contextoAdministrador.service');
+
+  test('su estado no trae permiso de perfil; su respuesta usa las cifras de la plataforma y guarda su espacio', async () => {
+    modelo.usoDelDia.mockResolvedValue(0);
+    expect((await conSesion(request(app).get('/api/asistente/estado'), 'administrador')).body.permisoPerfil).toBeNull();
+    jest.spyOn(contexto, 'contextoAdministrador').mockResolvedValue('- Verificaciones pendientes: 3.');
+    const responder = jest.spyOn(proveedor, 'responder').mockResolvedValue({ contenido: 'Tienes 3 verificaciones pendientes.', especialidad: null, gimnasios: false, destino: 'verificaciones' });
+    let guardados;
+    modelo.crearConversacion.mockImplementation(async (usuarioId, titulo, mensajes) => {
+      guardados = mensajes;
+      return { ...conversacion({ titulo }), mensajes: mensajes.map((m, i) => ({ ...m, id: 60 + i, fecha })) };
+    });
+    const res = await conSesion(request(app).post('/api/asistente/conversaciones'), 'administrador').send({ mensaje: '¿Cuántas verificaciones hay?' });
+    expect(res.status).toBe(201);
+    expect(res.body.mensajes.at(-1)).toMatchObject({ contenido: 'Tienes 3 verificaciones pendientes.', destino: 'verificaciones' });
+    expect(responder).toHaveBeenCalledWith([{ remitente: 'usuario', contenido: '¿Cuántas verificaciones hay?' }], [], { perfil: '- Verificaciones pendientes: 3.', espacio: 'administrador' });
+    expect(guardados.map((m) => m.espacio)).toEqual(['administrador', 'administrador']);
+  });
+
+  // Revisión del PO del 02-12-2026: «¿cómo va la semana?» responde con gráficos y un comentario con las mismas cifras.
+  test('con mostrar_graficos guarda los gráficos y el comentario; si el modelo respondió con texto, se agregan los gráficos', async () => {
+    const graficosAdmin = require('../../src/services/graficosAdmin.service');
+    jest.spyOn(contexto, 'contextoAdministrador').mockResolvedValue('- Cifras.');
+    const foto = { tema: 'semana', titulo: 'Así va la semana', cifras: [], graficos: [{ tipo: 'linea', puntos: [] }], texto: 'En los últimos 7 días hubo 3 reservas.' };
+    const calcular = jest.spyOn(graficosAdmin, 'graficos').mockResolvedValue(foto);
+    jest.spyOn(proveedor, 'responder').mockResolvedValueOnce({ graficos: 'semana' })
+      .mockResolvedValueOnce({ contenido: 'La semana viene tranquila.', especialidad: null, gimnasios: false });
+    let guardados;
+    modelo.crearConversacion.mockImplementation(async (usuarioId, titulo, mensajes) => {
+      guardados = mensajes;
+      return { ...conversacion({ titulo }), mensajes: mensajes.map((m, i) => ({ ...m, id: 80 + i, fecha })) };
+    });
+    const res = await conSesion(request(app).post('/api/asistente/conversaciones'), 'administrador').send({ mensaje: 'Muéstrame la semana' });
+    expect(res.body.mensajes.at(-1)).toMatchObject({ contenido: 'En los últimos 7 días hubo 3 reservas.', graficos: foto });
+    expect(guardados.at(-1).graficos).toEqual(foto);
+    expect(calcular).toHaveBeenCalledWith('semana', expect.any(Date));
+    const conTexto = await conSesion(request(app).post('/api/asistente/conversaciones'), 'administrador').send({ mensaje: '¿Cómo van las reservas?' });
+    expect(conTexto.body.mensajes.at(-1)).toMatchObject({ contenido: 'La semana viene tranquila.', graficos: foto });
+    expect(calcular).toHaveBeenLastCalledWith('reservas', expect.any(Date));
+  });
+
+  test('el usuario también puede pedir que lo lleve a una sección (modo de prueba)', async () => {
+    modelo.crearConversacion.mockImplementation(async (usuarioId, titulo, mensajes) => ({ ...conversacion({ titulo }), mensajes: mensajes.map((m, i) => ({ ...m, id: 70 + i, fecha })) }));
+    const res = await conSesion(request(app).post('/api/asistente/conversaciones')).send({ mensaje: 'Llévame a mis citas' });
+    expect(res.body.mensajes.at(-1)).toMatchObject({ contenido: 'Te llevo a Mis citas.', destino: 'citas' });
   });
 });

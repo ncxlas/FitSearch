@@ -1,0 +1,39 @@
+/* Compatibilidad entre planes (03-12-2026): reparto de cada plan de comidas, etiquetas, marca de compatible y la
+   comparación entre el plan de comidas y el plan de macronutrientes en uso. Solo tokens del tema (claro y oscuro). */
+.valores-reparto { display: flex; flex-wrap: wrap; gap: .25rem .9rem; margin: 0; padding: 0; list-style: none; font-size: .8rem; color: var(--color-texto-secundario); }
+.valores-reparto li { display: inline-flex; align-items: center; gap: .3rem; }
+.valores-reparto strong { color: var(--color-texto); font-variant-numeric: tabular-nums; }
+
+.etiquetas-reparto { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 0; }
+.etiqueta-reparto,
+.chip-compatible { display: inline-flex; align-items: center; gap: .25rem; padding: .14rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 600; line-height: 1.35; }
+.etiqueta-reparto { border: 1px solid var(--color-borde); color: var(--color-texto); background: var(--color-superficie); }
+/* El borde separa el chip del fondo suave del recuadro donde va. */
+.chip-compatible { border: 1px solid transparent; }
+.chip-compatible--compatible { color: var(--color-exito); background: var(--color-exito-fondo); border-color: light-dark(#b5dfc8, var(--color-borde)); }
+.chip-compatible--parecido { color: var(--color-primario); background: var(--color-info-fondo); border-color: light-dark(#b9d3e8, var(--color-borde)); }
+.chip-compatible--distinto { color: light-dark(#833705, var(--color-acento-oscuro)); background: light-dark(#fff4ea, var(--color-aviso-fondo)); border-color: light-dark(#f0c39d, var(--color-borde)); }
+
+/* En cada tarjeta de Plan de comidas */
+.reparto-plan { display: grid; gap: .5rem; padding: .75rem .85rem; border-radius: 14px; background: var(--color-superficie-suave); }
+.reparto-plan__titulo { margin: 0; font-size: .8rem; font-weight: 600; color: var(--color-texto-secundario); }
+.reparto-plan__explicacion { display: grid; justify-items: start; gap: .1rem; }
+.reparto-plan__explicacion p { margin: 0; font-size: .85rem; line-height: 1.5; text-wrap: pretty; }
+
+/* Tarjeta de Plan de macronutrientes */
+.comparacion-planes { display: grid; gap: 1rem; }
+.comparacion-planes__encabezado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.comparacion-planes__encabezado .panel-tarjeta__titulo { margin: 0; }
+.comparacion-planes .panel-ayuda { margin: 0; }
+.comparacion-planes__filas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .75rem; }
+.comparacion-planes__fila { display: grid; gap: .55rem; align-content: start; padding: .85rem .95rem; border: 1px solid light-dark(#e6eef4, var(--color-borde)); border-radius: 14px; }
+.comparacion-planes__nombre { display: grid; gap: .1rem; margin: 0; }
+.comparacion-planes__nombre span { font-size: .78rem; font-weight: 600; color: var(--color-texto-secundario); }
+.comparacion-planes__nombre strong { overflow-wrap: anywhere; }
+.comparacion-planes__veredicto { margin: 0; line-height: 1.55; text-wrap: pretty; }
+.comparacion-planes__opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.comparacion-planes__opciones li { display: grid; gap: .6rem; align-content: space-between; justify-items: start; padding: .85rem .95rem; border-radius: 14px; background: var(--color-superficie-suave); font-size: .92rem; line-height: 1.5; }
+.comparacion-planes__opciones .texto-secundario { font-size: .82rem; }
+
+/* En la lista de planes personalizados y en el plan de la meta */
+.plan__etiquetas { margin-top: -.25rem; }

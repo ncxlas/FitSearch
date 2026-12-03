@@ -123,3 +123,37 @@ test('una reserva cancelada que comparte horario con otra no abre el detalle de 
   expect(await screen.findByRole('heading', { name: 'Ana' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Historial' })).toHaveAttribute('aria-pressed', 'true');
 });
+
+// Revisión del PO del 01-12-2026: con varios lugares de atención, cada reserva lleva el color de su lugar (el mismo del
+// calendario: el principal es el 0 y los demás siguen en el orden en que se agregaron) y una leyenda dice cuál es cuál.
+test('con varios lugares, cada reserva lleva el color de su lugar y una leyenda los nombra', async () => {
+  const principal = { id: null, nombre: 'Lugar principal', comuna: 'San Antonio', direccion: 'Los Papayos 12', principal: true };
+  const casa = { id: 7, nombre: 'Casa', comuna: 'Cartagena', direccion: 'Litoral 45', principal: false };
+  const conLugar = (fila, lugarCita) => ({ ...fila, lugarCita });
+  const datos = [conLugar(reserva(1, 'Ana', '2099-10-15'), principal), conLugar(reserva(2, 'Bruno', '2099-10-20'), casa), { ...reserva(3, 'Carla', '2099-10-21'), modalidad: 'online', lugarCita: null }];
+  const melipilla = { ...casa, id: 5, nombre: 'Consulta Melipilla', direccion: 'Ortúzar 10' };
+  simularApi({ '/api/reservas': { reservas: datos }, '/api/profesionales/mi-ficha/lugares': { lugares: [melipilla, casa] } });
+  render(<MemoryRouter initialEntries={['/profesional/agenda?vista=reservas']}><SesionProvider><ListadoReservas profesional /></SesionProvider></MemoryRouter>);
+  await screen.findByRole('search', { name: 'Buscar reservas' });
+  const tarjeta = (nombre) => screen.getByRole('heading', { name: nombre }).closest('article');
+  // «Casa» es el segundo lugar agregado (id 7, después del 5): su color es el 2, como en el calendario.
+  await waitFor(() => expect(tarjeta('Bruno')).toHaveAttribute('data-lugar', '2'));
+  expect(tarjeta('Ana')).toHaveAttribute('data-lugar', '0');
+  expect(tarjeta('Bruno')).toHaveClass('agenda__tarjeta--lugar');
+  expect(within(tarjeta('Bruno')).getByText(/Casa · Litoral 45/)).toHaveAttribute('data-lugar', '2');
+  // Las citas online no tienen lugar ni color.
+  expect(tarjeta('Carla')).not.toHaveAttribute('data-lugar');
+  const leyenda = screen.getByRole('list', { name: 'Color de cada lugar de atención' });
+  expect(within(leyenda).getAllByRole('listitem').map((li) => [li.dataset.lugar, li.textContent])).toEqual([
+    ['0', 'Lugar principal · Los Papayos 12'], ['1', 'Consulta Melipilla · Ortúzar 10'], ['2', 'Casa · Litoral 45'],
+  ]);
+});
+
+test('con un solo lugar no hay colores ni leyenda', async () => {
+  const principal = { id: null, nombre: 'Lugar principal', comuna: 'San Antonio', direccion: 'Los Papayos 12', principal: true };
+  simularApi({ '/api/reservas': { reservas: [{ ...reserva(1, 'Ana', '2099-10-15'), lugarCita: principal }] }, '/api/profesionales/mi-ficha/lugares': { lugares: [] } });
+  render(<MemoryRouter initialEntries={['/profesional/agenda?vista=reservas']}><SesionProvider><ListadoReservas profesional /></SesionProvider></MemoryRouter>);
+  const ana = (await screen.findByRole('heading', { name: 'Ana' })).closest('article');
+  expect(ana).not.toHaveAttribute('data-lugar');
+  expect(screen.queryByRole('list', { name: 'Color de cada lugar de atención' })).not.toBeInTheDocument();
+});

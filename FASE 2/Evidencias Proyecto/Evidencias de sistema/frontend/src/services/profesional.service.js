@@ -22,6 +22,20 @@ export function buscarProfesionales(filtros = {}, ubicacion = null) {
   return solicitar(`/profesionales${consulta ? `?${consulta}` : ''}`);
 }
 
+// Revisión del PO del 01-12-2026: todos los resultados de la búsqueda (sin página) para el mapa del buscador.
+export function buscarProfesionalesMapa(filtros = {}, ubicacion = null) {
+  const parametros = new URLSearchParams();
+  for (const [clave, nombreApi] of Object.entries(PARAMETROS_API)) {
+    if (filtros[clave] && !['pagina', 'limite'].includes(clave)) parametros.set(nombreApi, filtros[clave]);
+  }
+  if (ubicacion) {
+    parametros.set('lat', ubicacion.lat);
+    parametros.set('lng', ubicacion.lng);
+  }
+  const consulta = parametros.toString();
+  return solicitar(`/profesionales/mapa${consulta ? `?${consulta}` : ''}`);
+}
+
 export const obtenerFiltros = () => solicitar('/profesionales/filtros');
 export const obtenerProfesional = (id) => solicitar(`/profesionales/${id}`);
 // tipo: positivas o negativas (09-11-2026); sin tipo, todas.

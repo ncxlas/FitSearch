@@ -1,14 +1,17 @@
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { useSesion } from '../../context/SesionContext.jsx';
 import AvisosMensajesProvider from '../../context/AvisosMensajesProvider.jsx';
 import Alerta from '../Alerta.jsx';
 import Bienvenida from '../Bienvenida.jsx';
+import CambiarCuenta from '../cuenta/CambiarCuenta.jsx';
+import usePreguntarAlSalir from '../cuenta/usePreguntarAlSalir.jsx';
 import Encabezado from '../Encabezado.jsx';
 import BarraInferior from './BarraInferior.jsx';
 import MenuLateral from './MenuLateral.jsx';
 import MensajesFlotantes from './MensajesFlotantes.jsx';
 import { TEMAS } from './temas.js';
+import useTamanoLetra from './tamanoLetra.js';
 import './DisenoAplicacion.css';
 import './EstiloCristal.css';
 import './NavegacionCompacta.css';
@@ -47,6 +50,7 @@ function ContenidoAplicacion({ espacio = 'usuario' }) {
     document.documentElement.dataset.tema = tema;
     return () => { delete document.documentElement.dataset.tema; };
   }, [tema]);
+  const [tamanoLetra, cambiarTamanoLetra] = useTamanoLetra();
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [escritorio, setEscritorio] = useState(() => esEscritorio(window.matchMedia?.(ANCHO_ESCRITORIO)));
   useEffect(() => {
@@ -75,6 +79,22 @@ function ContenidoAplicacion({ espacio = 'usuario' }) {
     if (avisoSesion) limpiarAviso();
   }, [avisoSesion, limpiarAviso]);
   const cerrarMenu = useCallback(() => setMenuAbierto(false), []);
+  // SC-49: ventana «Cambiar de cuenta»; la abren el menú «Más» y el buscador del Inicio con un evento.
+  const [cambiandoCuenta, setCambiandoCuenta] = useState(false);
+  useEffect(() => {
+    const abrir = () => setCambiandoCuenta(true);
+    window.addEventListener('fitsearch:cambiar-cuenta', abrir);
+    return () => window.removeEventListener('fitsearch:cambiar-cuenta', abrir);
+  }, []);
+  // «Cerrar sesión» desde el menú «Más» o el de la cuenta (28-11-2026): con otras cuentas iniciadas, primero pregunta.
+  const [salir, ventanaSalir] = usePreguntarAlSalir();
+  const salirActual = useRef(salir);
+  useEffect(() => { salirActual.current = salir; });
+  useEffect(() => {
+    const pedir = () => salirActual.current();
+    window.addEventListener('fitsearch:cerrar-sesion', pedir);
+    return () => window.removeEventListener('fitsearch:cerrar-sesion', pedir);
+  }, []);
   const cerrarBienvenida = useCallback(() => setAviso(null), []);
   const esBienvenida = aviso?.origen === 'ingreso' && ['usuario', 'profesional'].includes(sesion?.usuario.rol);
 
@@ -83,18 +103,20 @@ function ContenidoAplicacion({ espacio = 'usuario' }) {
       <a className="app__saltar" href="#contenido">Saltar al contenido</a>
       <Encabezado soloMarca mostrarNotificaciones={!escritorio} menuAbierto={menuAbierto} onAlternarMenu={() => setMenuAbierto(!menuAbierto)} />
       <div className="app__cuerpo">
-        <MenuLateral abierto={menuAbierto} onCerrar={cerrarMenu} espacio={espacio} tema={preferenciaTema} onTema={cambiarTema} mostrarNotificaciones={escritorio} />
+        <MenuLateral abierto={menuAbierto} escritorio={escritorio} onCerrar={cerrarMenu} espacio={espacio} tema={preferenciaTema} onTema={cambiarTema} mostrarNotificaciones={escritorio} />
         <main id="contenido" className="app__contenido" tabIndex={-1}>
           {aviso && !esBienvenida && <Alerta flotante={false} tipo={aviso.tipo}>{aviso.texto}</Alerta>}
           {/* Las pantallas pueden descartar el aviso cuando la persona avanza (por ejemplo, en el asistente de perfil). */}
           <Suspense fallback={<p className="app__cargando texto-secundario" role="status">Cargando pantalla…</p>}>
-            <Outlet context={{ descartarAviso: () => setAviso(null), preferenciaTema, cambiarTema }} />
+            <Outlet context={{ descartarAviso: () => setAviso(null), preferenciaTema, cambiarTema, tamanoLetra, cambiarTamanoLetra }} />
           </Suspense>
         </main>
       </div>
       <BarraInferior espacio={espacio} />
       {espacio !== 'administrador' && <MensajesFlotantes />}
       {esBienvenida && <Bienvenida usuario={sesion.usuario} onCerrar={cerrarBienvenida} />}
+      {cambiandoCuenta && <CambiarCuenta onCerrar={() => setCambiandoCuenta(false)} />}
+      {ventanaSalir}
     </div>
   );
 }

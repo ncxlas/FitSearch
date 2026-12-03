@@ -24,20 +24,26 @@
 @container (min-width: 60rem) {
   .admin-dashboard {
     grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-    grid-template-areas: "cola plataforma" "cifras cifras" "actividad cuentas";
-    align-items: start;
+    /* Revisión del PO del 02-12-2026: simétrico; las tarjetas de una fila tienen la misma altura y las preguntas a los
+       asistentes ocupan todo el ancho, como las cifras. */
+    grid-template-areas: "cola plataforma" "cifras cifras" "actividad cuentas" "preguntas preguntas";
+    align-items: stretch;
   }
+  /* Sin verificaciones pendientes, el aviso ocupa la tarjeta y queda centrado, a la altura del estado de la plataforma. */
+  .admin-dashboard__cola:has(> .admin-vacio) { grid-template-rows: auto 1fr; }
+  .admin-dashboard__cola .admin-vacio { align-items: center; justify-content: center; }
   .admin-dashboard__cola { grid-area: cola; }
   .admin-dashboard__plataforma { grid-area: plataforma; }
   .admin-dashboard__cifras { grid-area: cifras; }
   .admin-dashboard__actividad { grid-area: actividad; }
   .admin-dashboard__cuentas { grid-area: cuentas; }
+  .admin-dashboard__preguntas { grid-area: preguntas; }
 }
 .admin-cola__resumen { margin: 0; color: var(--color-texto-secundario); }
 .admin-cola__resumen strong { font-size: 1.35rem; color: var(--color-primario-oscuro); }
 .admin-cola { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
 .admin-cola__fila {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 0.4rem 0.85rem; padding: 0.7rem 0.85rem;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0.4rem 0.85rem; padding: 0.7rem 0.85rem;
   border: 1px solid var(--color-borde); border-radius: 14px; color: var(--color-texto); text-decoration: none;
   transition: border-color 150ms ease, background-color 150ms ease;
 }
@@ -48,7 +54,6 @@
 .admin-cola__datos strong, .admin-cuentas__datos strong { overflow: hidden; font-size: 0.92rem; text-overflow: ellipsis; white-space: nowrap; }
 .admin-cola__datos small, .admin-cuentas__datos small { overflow: hidden; font-size: 0.8rem; color: var(--color-texto-secundario); text-overflow: ellipsis; white-space: nowrap; }
 .admin-cola__documentos { font-size: 0.8rem; color: var(--color-texto-secundario); white-space: nowrap; }
-.admin-cola__ir { color: var(--color-primario); }
 /* Días de espera: neutro hasta 2 días; desde 3, en tono de advertencia (con texto, nunca solo color). */
 .admin-espera {
   display: inline-flex; align-items: center; padding: 0.2rem 0.6rem; border-radius: 999px; background: var(--color-info-fondo);
@@ -65,6 +70,7 @@
 /* SC-47: detalle bajo la cifra (respuestas útiles del asistente). */
 .admin-estado .admin-estado__detalle { font-size: 0.78rem; font-weight: 400; color: var(--color-texto-secundario); }
 .admin-medidor { height: 0.5rem; overflow: hidden; border-radius: 999px; background: light-dark(#e3ebf2, var(--color-info-fondo)); }
+.admin-estado .admin-medidor { margin-top: 0.45rem; }
 .admin-medidor span { display: block; height: 100%; border-radius: inherit; background: var(--color-relleno-exito, var(--color-exito)); }
 
 .admin-cuentas { display: grid; gap: 0.15rem; margin: 0; padding: 0; list-style: none; }
@@ -88,9 +94,8 @@
 
 @container (max-width: 34rem) {
   /* En celular la fila de la cola pasa a dos líneas: nombre arriba; espera y documentos debajo. */
-  .admin-cola__fila { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .admin-cola__fila { grid-template-columns: auto minmax(0, 1fr); }
   .admin-cola__datos { grid-column: 2 / 3; }
-  .admin-cola__ir { grid-row: 1; grid-column: 3; }
   .admin-espera { grid-column: 2; justify-self: start; }
   .admin-cola__documentos { grid-column: 2; }
   .admin-panel .barras__fila { grid-template-columns: 7rem minmax(0, 1fr) minmax(2rem, auto); }
@@ -99,3 +104,21 @@
 @media (prefers-reduced-motion: reduce) {
   .admin-cola__fila, .admin-reportes { transition: none; }
 }
+
+/* Opiniones del asistente (revisión del PO del 02-12-2026). */
+.admin-opiniones { scroll-margin-top: 1rem; }
+.admin-opiniones__lista { display: grid; gap: 0.6rem; }
+.admin-opiniones__lista ul { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.admin-opinion { display: grid; gap: 0.45rem; padding: 0.8rem 0.95rem; border: 1px solid var(--color-borde); border-radius: var(--radio-control); background: var(--color-superficie-suave); }
+.admin-opinion__cabecera { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin: 0; font-size: 0.78rem; color: var(--color-texto-secundario); }
+.admin-opinion__cabecera span:first-child { font-weight: 700; color: var(--color-primario-oscuro); }
+.admin-opinion dl { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.3rem 0.75rem; margin: 0; font-size: 0.86rem; }
+.admin-opinion dt { font-weight: 600; color: var(--color-texto-secundario); }
+.admin-opinion dd { margin: 0; overflow-wrap: anywhere; color: var(--color-texto); }
+@container (max-width: 29.99rem) {
+  .admin-opinion dl { grid-template-columns: minmax(0, 1fr); }
+  .admin-opinion dd { margin-bottom: 0.3rem; }
+}
+
+/* Inicio: preguntas a los asistentes por día (revisión del PO del 02-12-2026). */
+.admin-dashboard__preguntas .admin-panel__nota { margin-top: -0.5rem; }

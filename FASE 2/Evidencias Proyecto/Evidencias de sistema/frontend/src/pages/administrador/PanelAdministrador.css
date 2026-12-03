@@ -67,3 +67,39 @@
   .admin__filtros button { padding: 9px 10px; }
   .admin__fila { gap: 12px; }
 }
+
+/* ---------- Ficha completa del gimnasio en Contenido (SC-50, 30-11-2026) ---------- */
+.admin__campo--ancho { grid-column: 1 / -1; }
+.admin__campo textarea { min-height: 5rem; resize: vertical; font: inherit; }
+.admin-gimnasio__titulo { margin: 8px 0 0; font-size: 1rem; }
+.admin-gimnasio { display: grid; gap: 16px; margin-bottom: 16px; }
+.admin-gimnasio__grupo { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--color-borde); border-radius: 12px; }
+.admin-gimnasio__grupo legend { padding: 0 6px; font-weight: 700; }
+.admin-gimnasio__grupo > button { justify-self: start; }
+.admin-gimnasio__ayuda { margin: 0; font-size: 0.85rem; color: var(--color-texto-secundario); }
+.admin-gimnasio__error { color: var(--color-error); }
+.admin-gimnasio__opcion { display: inline-flex; align-items: center; gap: 8px; min-height: 2.25rem; cursor: pointer; }
+.admin-gimnasio__opcion .icono { color: var(--color-primario); }
+.admin-gimnasio__dias { display: grid; gap: 8px; }
+.admin-gimnasio__dia { display: grid; grid-template-columns: 6.5rem minmax(7rem, 9rem) minmax(0, 1fr); align-items: center; gap: 8px; }
+.admin-gimnasio__nombre-dia { font-weight: 600; }
+.admin-gimnasio__horas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.admin-gimnasio__horas input { width: 7.5rem; }
+.admin-gimnasio__servicios { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 4px 12px; }
+.admin-gimnasio__plan { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 1.5fr) auto; gap: 8px; align-items: center; }
+.admin-gimnasio__galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.admin-gimnasio__galeria li { position: relative; display: grid; gap: 6px; }
+.admin-gimnasio__galeria img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; border: 1px solid var(--color-borde); }
+.admin-gimnasio__portada {
+  position: absolute; top: 6px; left: 6px; padding: 2px 8px; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 700; color: #fff; background: var(--color-primario-oscuro);
+}
+.admin-gimnasio__acciones-foto { display: flex; flex-wrap: wrap; gap: 4px; }
+.admin-gimnasio__subir { display: inline-flex; align-items: center; gap: 6px; justify-self: start; cursor: pointer; }
+.admin-gimnasio__fotos input[type='file']:focus-visible + .admin-gimnasio__subir { outline: 3px solid var(--color-foco); outline-offset: 2px; }
+@media (max-width: 40rem) {
+  .admin-gimnasio__dia { grid-template-columns: 1fr 1fr; }
+  .admin-gimnasio__horas { grid-column: 1 / -1; }
+  .admin-gimnasio__plan { grid-template-columns: 1fr 1fr; }
+  .admin-gimnasio__plan input:nth-of-type(3) { grid-column: 1 / -1; }
+}

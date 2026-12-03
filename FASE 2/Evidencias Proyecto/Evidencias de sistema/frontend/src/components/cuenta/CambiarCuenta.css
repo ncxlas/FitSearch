@@ -1,0 +1,44 @@
+/* «Cambiar de cuenta» (SC-49). */
+.cambiar-cuenta__lista { display: grid; gap: 0.5rem; margin: 0.25rem 0 0; padding: 0; list-style: none; }
+.cambiar-cuenta__cuenta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 0.75rem; border: 1px solid var(--color-borde); border-radius: 14px;
+}
+.cambiar-cuenta__cuenta--activa { border-color: var(--color-primario-vivo, #1a73e8); background: var(--color-info-fondo); }
+.cambiar-cuenta__avatar { flex: none; width: 2.6rem; height: 2.6rem; font-size: 0.9rem; }
+.cambiar-cuenta__datos { display: grid; flex: 1; min-width: 12rem; gap: 0.1rem; }
+.cambiar-cuenta__datos span { color: var(--color-texto-secundario); font-size: 0.82rem; overflow-wrap: anywhere; }
+.cambiar-cuenta__actual { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--color-primario-vivo, #1a73e8); font-size: 0.82rem; font-weight: 700; }
+.cambiar-cuenta__acciones { display: inline-flex; align-items: center; gap: 0.6rem; }
+.cambiar-cuenta__pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 1rem; }
+.cambiar-cuenta__nota { display: flex; align-items: center; gap: 0.4rem; margin: 0.9rem 0 0; color: var(--color-texto-secundario); font-size: 0.8rem; }
+
+/* «Cerrar sesión» con otras cuentas iniciadas (SC-49). Revisión del PO del 02-12-2026: las opciones no tenían estilo y se
+   veían como botones del navegador. Ahora cada una es una tarjeta que se toca entera, como las cuentas de «Cambiar de
+   cuenta»: avatar, nombre y tipo de cuenta, la acción en azul y la flecha al final. «Otra cuenta» va con borde punteado. */
+.salir-cuenta__lista { margin-top: 0.5rem; }
+.salir-cuenta__opcion {
+  display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 3.75rem; padding: 0.75rem 0.9rem;
+  border: 1px solid var(--color-borde); border-radius: 14px; font: inherit; text-align: left; color: var(--color-texto);
+  background: var(--color-superficie); cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, transform 160ms var(--curva-salida, ease-out);
+}
+.salir-cuenta__opcion .cambiar-cuenta__datos { min-width: 0; }
+.salir-cuenta__opcion .cambiar-cuenta__datos strong { color: var(--color-texto); overflow-wrap: anywhere; }
+.salir-cuenta__opcion > .icono:last-child { flex: none; color: var(--color-texto-secundario); }
+.salir-cuenta__accion { flex: none; font-size: 0.8rem; font-weight: 700; color: var(--color-primario-vivo, #1a73e8); }
+.salir-cuenta__opcion--otra { border-style: dashed; background: var(--color-superficie-suave); }
+.salir-cuenta__icono {
+  display: grid; place-items: center; flex: none; width: 2.6rem; height: 2.6rem; border-radius: 50%;
+  color: var(--color-primario); background: var(--color-info-fondo);
+}
+.salir-cuenta__opcion:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 2px; }
+.salir-cuenta__opcion:active:not(:disabled) { transform: scale(var(--escala-presion, 0.98)); }
+.salir-cuenta__opcion:disabled { opacity: 0.6; cursor: progress; }
+@media (hover: hover) and (pointer: fine) {
+  .salir-cuenta__opcion:not(:disabled):hover { border-color: var(--color-primario-vivo, #1a73e8); background: var(--color-info-fondo); }
+  .salir-cuenta__opcion:not(:disabled):hover > .icono:last-child { color: var(--color-primario-vivo, #1a73e8); }
+}
+.salir-cuenta__pie { display: flex; justify-content: flex-end; margin-top: 1rem; }
+/* En pantallas angostas la acción se lee en la etiqueta del botón y queda la flecha. */
+@media (max-width: 30rem) { .salir-cuenta__accion { display: none; } }
+@media (prefers-reduced-motion: reduce) { .salir-cuenta__opcion { transition: none; } }

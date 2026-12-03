@@ -88,7 +88,17 @@ async function guardarDocumento(usuarioId, datos) {
     return documento;
   });
 }
-async function enviarSolicitud(usuarioId, { rut, telefono }) {
+// SC-49: un RUT pertenece a una sola cuenta profesional (índice único en profesionales.rut).
+const RUT_REPETIDO = 'Ese RUT ya está registrado en otra cuenta profesional';
+async function enviarSolicitud(usuarioId, datos) {
+  try {
+    return await guardarSolicitud(usuarioId, datos);
+  } catch (error) {
+    if (error.code === 'P2002') throw new ErrorHttp(409, RUT_REPETIDO, { rut: RUT_REPETIDO });
+    throw error;
+  }
+}
+async function guardarSolicitud(usuarioId, { rut, telefono }) {
   return prisma.$transaction(async (tx) => {
     const ficha = await tx.profesional.findUnique({ where: { usuarioId }, select: seleccion });
     if (!ficha) throw new ErrorHttp(409, 'Completa tu ficha profesional primero');

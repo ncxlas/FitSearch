@@ -1,23 +1,36 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import Alerta from '../../components/Alerta.jsx';
 import Icono from '../../components/Icono.jsx';
-import { Barras, Cifra, ColumnasApiladas } from '../../components/graficos/Graficos.jsx';
+import { Barras, Cifra, ColumnasApiladas, Linea } from '../../components/graficos/Graficos.jsx';
 import { formatearNumero } from '../../services/formato.js';
 import { useDatosAdmin } from './useDatosAdmin.js';
 import './PanelesAdministrador.css';
 
 const PERIODOS = [[30, '30 días'], [90, '90 días'], [365, '12 meses']];
 // Mismos colores que en los reportes del profesional para las reservas (la misma cosa, el mismo color). Las cuentas
-// usan el azul y el naranjo de la paleta validada.
+// usan el azul y el naranjo de la paleta validada. Desde el 02-12-2026 los colores son tokens (--serie-*) con su versión
+// para el tema oscuro, validada contra esa superficie.
 const SERIES_CUENTAS = [
-  { clave: 'usuario', nombre: 'Usuarios', color: '#1565a0' },
-  { clave: 'profesional', nombre: 'Profesionales', color: '#e07b2a' },
+  { clave: 'usuario', nombre: 'Usuarios', color: 'var(--serie-azul)' },
+  { clave: 'profesional', nombre: 'Profesionales', color: 'var(--serie-naranjo)' },
 ];
 const SERIES_RESERVAS = [
-  { clave: 'confirmada', nombre: 'Confirmadas', color: '#1f7a52' },
-  { clave: 'pendiente', nombre: 'Por confirmar', color: '#e07b2a' },
-  { clave: 'cancelada', nombre: 'Canceladas', color: '#b54a5a' },
+  { clave: 'confirmada', nombre: 'Confirmadas', color: 'var(--serie-verde)' },
+  { clave: 'pendiente', nombre: 'Por confirmar', color: 'var(--serie-naranjo)' },
+  { clave: 'cancelada', nombre: 'Canceladas', color: 'var(--serie-rosa)' },
 ];
+// Opiniones del asistente (revisión del PO del 02-12-2026): útil y no útil; las preguntas, por asistente.
+const SERIES_OPINIONES = [
+  { clave: 'utiles', nombre: 'Útiles', color: 'var(--serie-azul)' },
+  { clave: 'noUtiles', nombre: 'No útiles', color: 'var(--serie-naranjo)' },
+];
+const SERIES_ASISTENTES = [
+  { clave: 'usuario', nombre: 'Usuario', color: 'var(--serie-azul)' },
+  { clave: 'profesional', nombre: 'Profesional', color: 'var(--serie-naranjo)' },
+  { clave: 'administrador', nombre: 'Administrador', color: 'var(--serie-violeta)' },
+];
+const ESTRELLAS = [5, 4, 3, 2, 1];
 const FUNCIONES = [
   ['asistente', 'Asistente IA'], ['comidas', 'Registro de comidas'], ['reservas', 'Reservas de horas'], ['agua', 'Registro de agua'],
   ['favoritos', 'Favoritos'], ['planes', 'Planes personalizados'],
@@ -66,6 +79,12 @@ function descargarCsv(datos) {
   agregar('Calidad', 'Calificación promedio', calidad.promedio);
   for (const puntaje of [5, 4, 3, 2, 1]) agregar('Calidad', `Reseñas de ${puntaje} estrellas`, calidad.distribucion[puntaje]);
   for (const [clave, nombre] of FUNCIONES) agregar('Uso', `Personas que usaron ${nombre}`, uso[clave]);
+  if (datos.gimnasios) {
+    agregar('Gimnasios', 'Gimnasios activos', datos.gimnasios.activos);
+    agregar('Gimnasios', 'Calificación promedio en Google', datos.gimnasios.promedioGoogle);
+    agregar('Gimnasios', 'Reseñas en FitSearch', datos.gimnasios.resenas);
+    for (const fila of datos.gimnasios.porComuna) agregar('Gimnasios', `Gimnasios en ${fila.etiqueta}`, fila.valor);
+  }
   const texto = filas.map((fila) => fila.map((valor) => `"${String(valor).replaceAll('"', '""')}"`).join(';')).join('\r\n');
   const enlace = document.createElement('a');
   enlace.href = URL.createObjectURL(new Blob([`\uFEFF${texto}`], { type: 'text/csv;charset=utf-8' }));
@@ -123,10 +142,22 @@ export default function ReportesAdministrador() {
               <Cifra etiqueta="Usuarios activos" valor={formatearNumero(datos.crecimiento.usuariosActivos)} detalle="Total actual" />
               <Cifra etiqueta="Cuentas desactivadas" valor={formatearNumero(datos.crecimiento.inactivas)} detalle="Total actual" />
             </dl>
-            <h3 className="admin-panel__subtitulo">Cuentas nuevas por {datos.periodo.agrupacion === 'mes' ? 'mes' : 'semana'} y tipo</h3>
-            <ColumnasApiladas grupos={datos.crecimiento.grupos} series={SERIES_CUENTAS} unidad={['cuenta nueva', 'cuentas nuevas']}
-              etiqueta={nombres.etiqueta} titulo={nombres.titulo} tituloTabla="Cuentas nuevas por período y tipo de cuenta"
-              filaTabla={{ encabezado: nombres.encabezado, texto: (grupo) => `Del ${corta(grupo.desde)} al ${corta(grupo.hasta)}` }} />
+            <div className="admin-reportes__grilla">
+              <div>
+                <h3 className="admin-panel__subtitulo">Cuentas nuevas por {datos.periodo.agrupacion === 'mes' ? 'mes' : 'semana'} y tipo</h3>
+                <ColumnasApiladas grupos={datos.crecimiento.grupos} series={SERIES_CUENTAS} unidad={['cuenta nueva', 'cuentas nuevas']}
+                  etiqueta={nombres.etiqueta} titulo={nombres.titulo} tituloTabla="Cuentas nuevas por período y tipo de cuenta"
+                  filaTabla={{ encabezado: nombres.encabezado, texto: (grupo) => `Del ${corta(grupo.desde)} al ${corta(grupo.hasta)}` }} />
+              </div>
+              {/* Revisión del PO del 02-12-2026: cuántas cuentas suma la plataforma al cerrar cada semana o mes. */}
+              {datos.crecimiento.acumulado && (
+                <div>
+                  <h3 className="admin-panel__subtitulo">Total de cuentas de usuario y profesional</h3>
+                  <Linea nombre="Cuentas" unidad={['cuenta', 'cuentas']} tituloTabla="Total de cuentas al cierre de cada período" encabezado={nombres.encabezado}
+                    puntos={datos.crecimiento.acumulado.map((grupo) => ({ clave: grupo.clave, etiqueta: nombres.etiqueta(grupo), titulo: nombres.titulo(grupo), actual: grupo.actual, valor: grupo.total }))} />
+                </div>
+              )}
+            </div>
           </section>
 
           <section className="admin-panel" aria-labelledby="titulo-demanda">
@@ -201,7 +232,7 @@ export default function ReportesAdministrador() {
                 </span>
               </p>
               <Barras etiquetaLector="Reseñas por cantidad de estrellas"
-                filas={[5, 4, 3, 2, 1].map((p) => ({ etiqueta: `${p} ${p === 1 ? 'estrella' : 'estrellas'}`, valor: datos.calidad.distribucion[p] }))} />
+                filas={ESTRELLAS.map((p) => ({ etiqueta: `${p} ${p === 1 ? 'estrella' : 'estrellas'}`, valor: datos.calidad.distribucion[p] }))} />
             </section>
             <section className="admin-panel" aria-labelledby="titulo-uso">
               <h2 id="titulo-uso">Uso de las funciones</h2>
@@ -210,8 +241,151 @@ export default function ReportesAdministrador() {
                 filas={FUNCIONES.map(([clave, nombre]) => ({ etiqueta: nombre, valor: datos.uso[clave], detalle: `(${porcentaje(datos.uso[clave], datos.uso.usuariosActivos)})` }))} />
             </section>
           </div>
+
+          {datos.gimnasios && <Gimnasios gimnasios={datos.gimnasios} />}
+          <OpinionesAsistente dias={dias} />
         </div>
       )}
     </div>
+  );
+}
+
+// Revisión del PO del 02-12-2026: el directorio de gimnasios (comuna, tipo y calificación en Google) y las reseñas que
+// las personas les dejaron en FitSearch durante el período.
+function Gimnasios({ gimnasios: g }) {
+  return (
+    <section className="admin-panel" aria-labelledby="titulo-gimnasios">
+      <h2 id="titulo-gimnasios">Gimnasios</h2>
+      <dl className="cifras">
+        <Cifra etiqueta="Gimnasios activos" valor={formatearNumero(g.activos)} detalle="Total actual" />
+        <Cifra etiqueta="Promedio en Google" valor={g.promedioGoogle === null ? '—' : `${decimal(g.promedioGoogle)} ★`}
+          detalle={`${g.conCalificacion} con calificación · ${formatearNumero(g.resenasGoogle)} reseñas en Google`} />
+        <Cifra etiqueta="Reseñas en FitSearch" valor={formatearNumero(g.resenas)} detalle="En el período" />
+        <Cifra etiqueta="Promedio en FitSearch" valor={g.promedio === null ? '—' : `${decimal(g.promedio)} ★`} detalle="Reseñas del período" />
+      </dl>
+      <div className="admin-reportes__grilla admin-reportes__grilla--tres">
+        <div>
+          <h3 className="admin-panel__subtitulo">Por comuna</h3>
+          {g.porComuna.length ? <Barras etiquetaLector="Gimnasios por comuna" filas={g.porComuna} /> : <p className="texto-secundario">Sin gimnasios activos.</p>}
+        </div>
+        <div>
+          <h3 className="admin-panel__subtitulo">Por tipo</h3>
+          {g.porTipo.length ? <Barras etiquetaLector="Gimnasios por tipo" filas={g.porTipo} /> : <p className="texto-secundario">Sin gimnasios activos.</p>}
+        </div>
+        <div>
+          <h3 className="admin-panel__subtitulo">Reseñas en FitSearch por estrellas</h3>
+          {g.resenas
+            ? <Barras etiquetaLector="Reseñas de gimnasios por estrellas" filas={ESTRELLAS.map((p) => ({ etiqueta: `${p} ${p === 1 ? 'estrella' : 'estrellas'}`, valor: g.distribucion[p] }))} />
+            : <p className="texto-secundario">No hubo reseñas de gimnasios en el período.</p>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const ESPACIOS = { usuario: 'Asistente del usuario', profesional: 'Asistente del profesional', administrador: 'Asistente del administrador' };
+const fechaHora = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' });
+const porcentajeTexto = (valor) => (valor === null || valor === undefined ? '—' : `${valor} %`);
+
+// Revisión del PO del 02-12-2026: todo lo que las personas dijeron con «¿Te sirvió?» en los tres asistentes, para saber si
+// el asistente mejora: el porcentaje útil por semana, por asistente, por tipo de respuesta y por motivo, y las últimas
+// respuestas que no sirvieron con su pregunta, sin el nombre de quien la hizo. El asistente lleva aquí con
+// «llévame a las opiniones del asistente» (#opiniones-asistente).
+function OpinionesAsistente({ dias }) {
+  const { datos, error, reintentar } = useDatosAdmin(`/administrador/asistente?dias=${dias}`);
+  const { hash } = useLocation();
+  const listo = Boolean(datos);
+  useEffect(() => {
+    if (hash === '#opiniones-asistente' && listo) document.getElementById('opiniones-asistente')?.scrollIntoView?.({ block: 'start' });
+  }, [hash, listo]);
+  const nombres = datos && nombresDeGrupo(datos.periodo.agrupacion);
+  const conActual = (grupos) => grupos.map((grupo) => ({ ...grupo, actual: grupo.hasta >= datos.periodo.hasta }));
+  const tipos = new Map((datos?.porTipo ?? []).map(({ tipo, etiqueta }) => [tipo, etiqueta]));
+  const filaTabla = nombres && { encabezado: nombres.encabezado, texto: (grupo) => `Del ${corta(grupo.desde)} al ${corta(grupo.hasta)}` };
+  return (
+    <section id="opiniones-asistente" className="admin-panel admin-opiniones" aria-labelledby="titulo-opiniones">
+      <div>
+        <h2 id="titulo-opiniones">Opiniones del asistente</h2>
+        <p className="admin-panel__nota">Lo que las personas marcaron con «¿Te sirvió?» en los asistentes del usuario, del profesional y del administrador.
+          Las respuestas que no sirvieron se muestran sin el nombre de quien preguntó ni sus datos personales (edad, peso, estatura o contacto).</p>
+      </div>
+      {error && !datos ? (
+        <div className="admin-pantalla__estado">
+          <Alerta>{error}</Alerta>
+          <button type="button" className="boton boton--secundario boton--compacto" onClick={reintentar}>Reintentar</button>
+        </div>
+      ) : !datos ? (
+        <p className="texto-secundario" role="status">Cargando opiniones…</p>
+      ) : (
+        <>
+          <dl className="cifras">
+            <Cifra etiqueta="Respuestas útiles" valor={porcentajeTexto(datos.resumen.porcentajeUtil)}
+              detalle={`${formatearNumero(datos.resumen.utiles)} de ${formatearNumero(datos.resumen.valoradas)} valoradas`} />
+            <Cifra etiqueta="No útiles" valor={formatearNumero(datos.resumen.noUtiles)} detalle="En el período" />
+            <Cifra etiqueta="Respuestas valoradas" valor={porcentajeTexto(datos.resumen.tasaValoracion)} detalle={`de ${formatearNumero(datos.resumen.respuestas)} respuestas`} />
+            <Cifra etiqueta="Preguntas a los asistentes" valor={formatearNumero(datos.usoPorGrupo.reduce((suma, g) => suma + g.usuario + g.profesional + g.administrador, 0))} detalle="En el período" />
+          </dl>
+          <div className="admin-reportes__grilla">
+            <div>
+              <h3 className="admin-panel__subtitulo">Valoraciones por {datos.periodo.agrupacion === 'mes' ? 'mes' : 'semana'}</h3>
+              {datos.resumen.valoradas
+                ? <ColumnasApiladas grupos={conActual(datos.porGrupo)} series={SERIES_OPINIONES} unidad={['valoración', 'valoraciones']} mostrarTotal
+                  etiqueta={nombres.etiqueta} titulo={nombres.titulo} tituloTabla="Respuestas útiles y no útiles por período" filaTabla={filaTabla} />
+                : <p className="texto-secundario">Nadie valoró respuestas en este período.</p>}
+            </div>
+            <div>
+              <h3 className="admin-panel__subtitulo">Preguntas a cada asistente</h3>
+              <ColumnasApiladas grupos={conActual(datos.usoPorGrupo)} series={SERIES_ASISTENTES} unidad={['pregunta', 'preguntas']} mostrarTotal
+                etiqueta={nombres.etiqueta} titulo={nombres.titulo} tituloTabla="Preguntas a cada asistente por período" filaTabla={filaTabla} />
+            </div>
+          </div>
+          <div className="admin-reportes__grilla admin-reportes__grilla--tres">
+            <div>
+              <h3 className="admin-panel__subtitulo">Útiles por asistente</h3>
+              {/* Solo los asistentes con valoraciones: sin ellas no hay porcentaje que mostrar. */}
+              {datos.porEspacio.some((e) => e.valoradas > 0)
+                ? <Barras etiquetaLector="Porcentaje de respuestas útiles por asistente" formato={porcentajeTexto}
+                  filas={datos.porEspacio.filter((e) => e.valoradas > 0).map((e) => ({ etiqueta: e.etiqueta.replace('Asistente del ', 'Del '), valor: e.porcentajeUtil, detalle: `(${e.valoradas})` }))} />
+                : <p className="texto-secundario">Sin valoraciones en el período.</p>}
+            </div>
+            <div>
+              <h3 className="admin-panel__subtitulo">Útiles por tipo de respuesta</h3>
+              {datos.porTipo.length
+                ? <Barras etiquetaLector="Porcentaje de respuestas útiles por tipo" formato={porcentajeTexto}
+                  filas={datos.porTipo.map((t) => ({ etiqueta: t.etiqueta, valor: t.porcentajeUtil ?? 0, detalle: `(${t.valoradas})` }))} />
+                : <p className="texto-secundario">Sin valoraciones en el período.</p>}
+            </div>
+            <div>
+              <h3 className="admin-panel__subtitulo">Por qué no sirvieron</h3>
+              {datos.porMotivo.length
+                ? <Barras etiquetaLector="Motivos de las respuestas no útiles" filas={datos.porMotivo.map((m) => ({ etiqueta: m.etiqueta, valor: m.cantidad }))} />
+                : <p className="texto-secundario">Ninguna respuesta se marcó como no útil.</p>}
+            </div>
+          </div>
+          <div className="admin-opiniones__lista">
+            <h3 className="admin-panel__subtitulo">Últimas respuestas que no sirvieron</h3>
+            {datos.noUtiles.length ? (
+              <ul>
+                {datos.noUtiles.map((m) => (
+                  <li key={m.id} className="admin-opinion">
+                    <p className="admin-opinion__cabecera">
+                      <span>{ESPACIOS[m.espacio] ?? 'Asistente'}</span>
+                      <span>{tipos.get(m.tipo) ?? 'Conversación general'}</span>
+                      <time dateTime={m.fecha}>{fechaHora.format(new Date(m.fecha))}</time>
+                    </p>
+                    <dl>
+                      {m.pregunta && <><dt>Pregunta</dt><dd>{m.pregunta}</dd></>}
+                      <dt>Respuesta</dt><dd>{m.respuesta}</dd>
+                      <dt>Motivo</dt><dd>{m.motivo ?? 'No indicó un motivo'}</dd>
+                      {m.comentario && <><dt>Comentario</dt><dd>«{m.comentario}»</dd></>}
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="texto-secundario">No hay respuestas marcadas como no útiles en este período.</p>}
+          </div>
+        </>
+      )}
+    </section>
   );
 }

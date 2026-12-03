@@ -1,6 +1,8 @@
 /* "¿Cómo quieres usar FitSearch?" (mockup del PO del 08-10-2026): pantalla propia, fuera del asistente de perfil. */
+/* La pantalla es una columna: cabecera arriba y, en el resto del alto, el contenido centrado (03-12-2026), así las dos
+   opciones se ven juntas sin bajar y en pantallas grandes no queda un espacio en blanco abajo. */
 .elegir {
-  position: relative; min-height: 100vh; min-height: 100dvh; overflow: hidden; padding: 1rem 1rem 2.5rem;
+  position: relative; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; overflow: hidden; padding: 1rem 1rem 2.5rem;
   background: linear-gradient(180deg, #f7fbfe 0%, #eef5fa 100%);
 }
 /* Curvas de la marca en las esquinas, como en las pantallas de acceso */
@@ -17,7 +19,7 @@
 }
 .elegir > * { position: relative; z-index: 1; }
 
-.elegir__cabecera { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1rem; max-width: 74rem; margin: 0 auto; padding-left: 2.25rem; }
+.elegir__cabecera { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1rem; width: 100%; max-width: 74rem; margin: 0 auto; padding-left: 2.25rem; }
 .elegir__logo { width: 9.5rem; }
 .elegir__salir { justify-self: end; }
 
@@ -34,7 +36,11 @@
 .elegir__paso--hecho, .elegir__paso--actual { color: var(--color-primario); font-weight: 600; }
 .elegir__paso--actual .elegir__paso-numero { border-color: var(--color-primario); box-shadow: 0 0 0 4px rgb(11 79 128 / 10%); }
 
-.elegir__contenido { max-width: 62rem; margin: 1.75rem auto 0; text-align: center; }
+.elegir__contenido {
+  display: flex; flex: 1; flex-direction: column; justify-content: center; width: 100%; max-width: 62rem; margin: 1.75rem auto 0; text-align: center;
+}
+/* «Paso 2 de 3» ya lo muestra el indicador de pasos y «Selecciona el perfil…» repite el título: no se muestran (03-12-2026). */
+.elegir__etapa, .elegir__introduccion-extra { display: none; }
 .elegir__etapa { margin: 0 0 0.5rem; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-texto-secundario); }
 .elegir h1 { margin: 0 0 0.75rem; font-size: clamp(1.6rem, 5vw, 2.6rem); line-height: 1.15; color: var(--color-primario); }
 .elegir__marca span { color: var(--color-acento); }
@@ -79,15 +85,87 @@
 }
 .elegir__boton:disabled { opacity: 0.65; cursor: wait; }
 
-.elegir__seguridad { display: inline-flex; align-items: center; gap: 0.5rem; margin: 2rem 0 0; font-size: 0.85rem; color: var(--color-texto-secundario); }
+.elegir__seguridad { display: inline-flex; align-self: center; align-items: center; gap: 0.5rem; margin: 2rem 0 0; font-size: 0.85rem; color: var(--color-texto-secundario); }
 .elegir__seguridad .icono { color: var(--color-primario); }
+.elegir__beneficio-corto { display: none; }
 
+/* Celular (pedidos del 03-12-2026): las dos opciones se ven juntas, sin bajar. Van una al lado de la otra, cada una en
+   vertical y más compacta: foto, ícono del perfil, nombre, resumen, los beneficios en versión corta y el botón. La
+   cabecera se achica y la nota sobre el cambio de perfil baja, junto a la de seguridad, después de las dos opciones.
+   Para no dejar un espacio en blanco abajo, las fotos crecen con el alto de la pantalla y el contenido queda centrado
+   entre la cabecera y el borde inferior. */
+@media (max-width: 47.99rem) {
+  .elegir { padding: 0.6rem 0.75rem 1.25rem; }
+  .elegir__cabecera { gap: 0.5rem; padding-left: 0; }
+  .elegir__logo { width: 7rem; }
+  .elegir__salir { min-height: 2.4rem; padding-block: 0.35rem; font-size: 0.82rem; }
+  /* Los pasos, un poco más grandes y separados del logo, para que no se vean pegados a la cabecera. */
+  .elegir__pasos { margin-top: 0.85rem; }
+  .elegir__paso { gap: 0.3rem; font-size: 0.76rem; }
+  .elegir__paso-nombre { white-space: nowrap; }
+  .elegir__paso-numero { width: 1.8rem; height: 1.8rem; font-size: 0.85rem; }
+  .elegir__paso:not(:last-child)::after { top: 0.9rem; left: calc(50% + 1.2rem); width: calc(100% - 2.4rem); }
+  .elegir__contenido { margin-top: 0.85rem; }
+  .elegir h1 { margin-bottom: 0; font-size: 1.35rem; }
+  .elegir__introduccion { order: 1; margin: 1rem auto 0; font-size: 0.8rem; line-height: 1.45; }
+  .elegir__seguridad { order: 2; margin-top: 0.5rem; font-size: 0.8rem; }
+
+  .elegir__opciones { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; margin-top: 0.9rem; }
+  .elegir__tarjeta { border-radius: 16px; }
+  .elegir__foto { height: clamp(5.5rem, 16vh, 9rem); height: clamp(5.5rem, 16dvh, 9rem); }
+  .elegir__foto img { border-radius: 16px 16px 0 0; }
+  .elegir__insignia { bottom: -1.2rem; width: 2.4rem; height: 2.4rem; border-width: 3px; box-shadow: 0 4px 10px rgb(11 79 128 / 14%); }
+  .elegir__insignia .icono { width: 1.15rem; height: 1.15rem; }
+  .elegir__cuerpo { padding: 1.55rem 0.6rem 0.7rem; }
+  .elegir__cuerpo h2 { font-size: 1.05rem; }
+  .elegir__resumen { margin: 0.2rem 0 0.7rem; font-size: 0.74rem; line-height: 1.35; }
+  .elegir__beneficios { gap: 0.45rem; margin: 0 0 0.8rem; font-size: 0.72rem; }
+  .elegir__beneficios li { gap: 0.4rem; line-height: 1.2; }
+  .elegir__beneficio-icono { width: 1.45rem; height: 1.45rem; }
+  .elegir__beneficio-icono .icono { width: 0.85rem; height: 0.85rem; }
+  .elegir__beneficio-largo { display: none; }
+  .elegir__beneficio-corto { display: inline; }
+  /* «Continuar como profesional» no cabe en una línea a este ancho: pasa a dos, repartidas en partes parejas. */
+  .elegir__boton { min-height: 2.9rem; padding: 0.4rem 0.6rem; border-radius: 14px; font-size: 0.8rem; line-height: 1.2; text-wrap: balance; }
+}
+
+/* Computador (pedido del 03-12-2026): todo en una sola vista, sin bajar para elegir. Cada tarjeta es horizontal: la foto
+   completa a la izquierda, con el ícono del perfil, y a la derecha el nombre, el resumen, los beneficios y el botón (desde
+   1024 px). En pantallas bajas (un notebook) los beneficios usan su versión corta, para que los botones se vean sin bajar. */
 @media (min-width: 48rem) {
-  .elegir { padding: 1.5rem 2rem 3rem; }
+  .elegir { padding: 1.25rem 2rem 1.5rem; }
   .elegir::before { display: block; }
   .elegir__cabecera { grid-template-columns: auto 1fr auto; padding-left: 2rem; }
   .elegir__pasos { grid-column: auto; grid-row: auto; }
-  .elegir__logo { width: 11rem; }
-  .elegir__opciones { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; }
-  .elegir__cuerpo { padding: 3.25rem 2rem 1.75rem; }
+  .elegir__logo { width: 9.5rem; }
+  .elegir__contenido { max-width: 66rem; margin-top: 1rem; }
+  .elegir h1 { margin-bottom: 0.4rem; font-size: 2.2rem; }
+  .elegir__introduccion { max-width: 56rem; margin-bottom: 0; font-size: 0.95rem; }
+  .elegir__opciones { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin-top: 1.5rem; }
+  .elegir__cuerpo { padding: 2.9rem 1.5rem 1.5rem; }
+  .elegir__cuerpo h2 { font-size: 1.45rem; }
+  .elegir__resumen { margin: 0.25rem 0 1rem; font-size: 0.9rem; line-height: 1.45; }
+  .elegir__beneficios { gap: 0.6rem; margin-bottom: 1.2rem; font-size: 0.85rem; }
+  .elegir__beneficios li { gap: 0.65rem; line-height: 1.35; }
+  .elegir__beneficio-icono { width: 2rem; height: 2rem; }
+  .elegir__beneficio-icono .icono { width: 1.05rem; height: 1.05rem; }
+  .elegir__boton { min-height: 2.9rem; }
+  .elegir__seguridad { margin-top: 1.1rem; }
+}
+/* Desde 1024 px de ancho la tarjeta es horizontal (en una tablet vertical sigue con la foto arriba, para que el texto quepa). */
+@media (min-width: 64rem) {
+  .elegir__tarjeta { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .elegir__foto { height: auto; min-height: 100%; }
+  .elegir__foto img { position: absolute; inset: 0; border-radius: 20px 0 0 20px; }
+  .elegir__insignia { left: 0.85rem; bottom: 0.85rem; width: 3.4rem; height: 3.4rem; transform: none; border-width: 3px; }
+  .elegir__insignia .icono { width: 1.45rem; height: 1.45rem; }
+  .elegir__cuerpo { padding: 1.4rem 1.5rem; }
+  .elegir__cuerpo h2, .elegir__resumen { text-align: left; }
+  .elegir__boton { padding-inline: 0.6rem; font-size: 0.9rem; line-height: 1.2; text-wrap: balance; }
+}
+@media (min-width: 64rem) and (max-height: 50rem) {
+  .elegir__beneficios { gap: 0.45rem; }
+  .elegir__beneficio-icono { width: 1.75rem; height: 1.75rem; }
+  .elegir__beneficio-largo { display: none; }
+  .elegir__beneficio-corto { display: inline; }
 }

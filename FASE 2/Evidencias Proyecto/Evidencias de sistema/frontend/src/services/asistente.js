@@ -1,3 +1,5 @@
+import reglas from '@shared/reglas.json';
+
 // Contenido y formatos de la pantalla del asistente IA (FS-HU-07), según el mockup del PO del 21-10-2026.
 
 // Tarjetas de acción y categorías: completan el campo con el comienzo de una pregunta, que la persona termina.
@@ -33,6 +35,9 @@ export const enlaceProfesionales = (especialidad) => `/profesionales?${new URLSe
 export const SUGERENCIAS = [
   // SC-47: el resumen del día con los datos de Comidas y Agua.
   '¿Cómo voy hoy?',
+  // Pedido del 03-12-2026: el asistente arma planes que se guardan en Comidas con un botón.
+  'Arma un plan de comidas para un día',
+  'Créame un plan de macros para bajar de peso',
   '¿Cuántas calorías necesito al día?',
   '¿Cómo calculo mi IMC?',
   '¿Qué profesional me ayuda a bajar de peso?',
@@ -102,6 +107,90 @@ export const textoPermiso = (valor) => ({
 export function seguimientoDe(mensaje) {
   if (!mensaje || mensaje.remitente !== 'asistente' || mensaje.especialidad) return [];
   if (mensaje.resumenDia) return ['¿Qué puedo comer para completar el día?'];
+  if (mensaje.planPropuesto?.tipo === 'plan_comidas') return ['Arma también un plan de macros para este objetivo'];
+  if (mensaje.planPropuesto?.tipo === 'plan_macros') return ['Arma un plan de comidas para un día con este reparto'];
   if (mensaje.comidasAgregadas?.length) return ['¿Cómo voy hoy?'];
   return ['¿Cómo voy hoy?', '¿Qué profesional me puede ayudar con esto?'];
 }
+
+// Asistente del profesional (revisión del PO del 01-12-2026): la misma pantalla en su espacio, con sus propias tarjetas,
+// sugerencias y consejos. «¿Qué tengo hoy?» responde con su agenda real.
+export const ACCIONES_PROFESIONAL = [
+  { icono: 'calendario', titulo: 'Revisar mi agenda', inicio: '¿Qué tengo ' },
+  { icono: 'ajustes', titulo: 'Aprender a usar mi espacio', inicio: '¿Cómo puedo ' },
+  { icono: 'grafico', titulo: 'Ver cómo voy', inicio: 'Muéstrame cómo van mis ' },
+  { icono: 'medico', titulo: 'Mejorar mi perfil profesional', inicio: 'Ayúdame a mejorar mi presentación: ' },
+];
+export const SUGERENCIAS_PROFESIONAL = [
+  '¿Qué tengo hoy?',
+  '¿Cuál es mi próxima cita?',
+  'Muéstrame cómo voy este mes',
+  '¿Tengo reservas por confirmar?',
+  '¿Cómo publico mis horarios?',
+  '¿Cómo le envío un plan de comidas a un cliente?',
+  'Dame ideas para conseguir más reservas',
+];
+export const CONSEJOS_PROFESIONAL = [
+  'Confirma pronto las reservas pendientes: así la persona sabe que su hora está asegurada.',
+  'Si atiendes en varios lugares, cada uno tiene su color en el calendario y en tus reservas.',
+  'Un perfil verificado y con una presentación completa da más confianza a quien te busca.',
+  'Con el permiso de tu cliente, puedes ver su progreso en Clientes › Ver historial.',
+];
+// Revisión del PO del 02-12-2026: bajo cada respuesta, las preguntas que el asistente propuso para seguir (según lo que
+// respondió); si no propuso ninguna, dos por defecto.
+export function seguimientoProfesionalDe(mensaje) {
+  if (!mensaje || mensaje.remitente !== 'asistente') return [];
+  if (mensaje.sugerencias?.length) return mensaje.sugerencias.slice(0, 3);
+  return ['¿Cuál es mi próxima cita?', 'Muéstrame cómo voy este mes'];
+}
+
+// Asistente del administrador (revisión del PO del 02-12-2026).
+export const ACCIONES_ADMINISTRADOR = [
+  { icono: 'grafico', titulo: 'Cómo va la plataforma', inicio: '¿Cómo va ' },
+  { icono: 'escudo', titulo: 'Verificaciones pendientes', inicio: '¿Cuántas verificaciones ' },
+  { icono: 'chispa', titulo: 'Opiniones del asistente', inicio: '¿Qué dicen las opiniones del asistente sobre ' },
+  { icono: 'capas', titulo: 'Ir a una sección del panel', inicio: 'Llévame a ' },
+];
+export const SUGERENCIAS_ADMINISTRADOR = [
+  '¿Cómo va la plataforma esta semana?',
+  '¿Cuántas verificaciones hay pendientes?',
+  '¿Qué especialidades se piden más?',
+  '¿Está mejorando el asistente?',
+  'Llévame a las opiniones del asistente',
+  '¿Qué debería revisar primero hoy?',
+];
+export const CONSEJOS_ADMINISTRADOR = [
+  'En Reportes › Opiniones del asistente ves qué respuestas no sirvieron y por qué.',
+  'Las verificaciones que más esperan aparecen primero en tu Inicio.',
+  'En Contenido puedes desactivar un gimnasio o una especialidad sin borrarlos.',
+  'Pídele al asistente que te lleve a cualquier sección: «llévame a usuarios».',
+];
+export function seguimientoAdministradorDe(mensaje) {
+  if (!mensaje || mensaje.remitente !== 'asistente') return [];
+  return ['¿Qué debería revisar primero hoy?', '¿Está mejorando el asistente?'];
+}
+
+// Textos y contenido de cada espacio: el usuario (FS-HU-07), el profesional y el administrador.
+export const ESPACIOS_ASISTENTE = {
+  usuario: {
+    ruta: '/asistente', acciones: ACCIONES, sugerencias: SUGERENCIAS, consejos: CONSEJOS, seguimiento: seguimientoDe,
+    presentacion: 'Soy tu asistente de FitSearch y estoy aquí para ayudarte con tu salud, el deporte y tu bienestar.',
+    lema: 'Tu bienestar, nuestra prioridad.',
+  },
+  profesional: {
+    ruta: '/profesional/asistente', acciones: ACCIONES_PROFESIONAL, sugerencias: SUGERENCIAS_PROFESIONAL, consejos: CONSEJOS_PROFESIONAL,
+    seguimiento: seguimientoProfesionalDe,
+    presentacion: 'Soy tu asistente de FitSearch: te ayudo con tu agenda, tus reservas, tus clientes y tu perfil profesional.',
+    lema: 'Tu consulta, más simple.',
+  },
+  // Revisión del PO del 02-12-2026: asistente del administrador, con las cifras de la plataforma y su panel.
+  administrador: {
+    ruta: '/admin/asistente', acciones: ACCIONES_ADMINISTRADOR, sugerencias: SUGERENCIAS_ADMINISTRADOR, consejos: CONSEJOS_ADMINISTRADOR,
+    seguimiento: seguimientoAdministradorDe,
+    presentacion: 'Soy tu asistente de FitSearch: te cuento cómo va la plataforma con sus cifras de hoy y te llevo a cualquier sección del panel.',
+    lema: 'La plataforma, de un vistazo.',
+  },
+};
+
+// Revisión del PO del 02-12-2026: a qué sección de la app llevó una respuesta (clave de reglas.asistente.destinos).
+export const destinoDe = (espacio, clave) => (clave ? (reglas.asistente.destinos[espacio] ?? []).find((destino) => destino.clave === clave) ?? null : null);

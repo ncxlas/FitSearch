@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { llamadasA, renderizarApp, SESION, simularApi } from '../../tests/utilidades.jsx';
@@ -119,9 +119,9 @@ const DASHBOARD = {
     ],
   },
   cifras: { cuentas: { actual: 7, anterior: 4 }, reservas: { actual: 3, anterior: 3 }, resenas: { actual: 1, anterior: 2 }, preguntas: { actual: 12, anterior: 5 } },
-  actividad: Array.from({ length: 14 }, (_, i) => ({ fecha: `2026-${i < 3 ? '10' : '11'}-${String(i < 3 ? 29 + i : i - 2).padStart(2, '0')}`, cuentas: i % 2, reservas: i % 3 ? 1 : 0, resenas: 0 })),
+  actividad: Array.from({ length: 14 }, (_, i) => ({ fecha: `2026-${i < 3 ? '10' : '11'}-${String(i < 3 ? 29 + i : i - 2).padStart(2, '0')}`, cuentas: i % 2, reservas: i % 3 ? 1 : 0, resenas: 0, preguntas: i })),
   ultimasCuentas: [{ id: 9, nombre: 'Camila Rojas', rol: 'profesional', activo: true, fechaRegistro: '2026-11-11T13:00:00Z' }],
-  plataforma: { usuariosActivos: 40, usuariosInactivos: 2, profesionalesActivos: 6, establecimientos: { gimnasio: 12, centro_salud: 4 }, profesionales: 8, verificados: 6 },
+  plataforma: { usuariosActivos: 40, usuariosInactivos: 2, profesionalesActivos: 6, gimnasios: 12, profesionales: 8, verificados: 6 },
   asistente: { utiles: 17, valoradas: 21 },
 };
 const sesionAdmin = () => sessionStorage.setItem('fitsearch_sesion', JSON.stringify({ ...SESION, usuario: { ...SESION.usuario, nombre: 'Rodrigo Cárcamo', rol: 'administrador' } }));
@@ -147,8 +147,14 @@ test('el dashboard muestra la cola por antigüedad, las cifras de 7 días, la ac
   expect(plataforma).toHaveTextContent('Profesionales verificados6 de 8');
   // SC-47: porcentaje de respuestas del asistente valoradas como útiles en la semana.
   expect(plataforma).toHaveTextContent('Respuestas útiles del asistente81 %17 de 21 valoradas en 7 días');
-  expect(plataforma).toHaveTextContent('Gimnasios12');
+  // Desde el 30-11-2026 (SC-50) el directorio es solo de gimnasios.
+  expect(plataforma).toHaveTextContent('Gimnasios activos12');
+  expect(plataforma).not.toHaveTextContent('Centros de salud');
   expect(within(plataforma).getByRole('img', { name: '75 % de los profesionales está verificado' })).toBeInTheDocument();
+  // Revisión del PO del 02-12-2026: las preguntas a los asistentes día a día, con enlace a sus opiniones.
+  const preguntas = screen.getByRole('heading', { name: 'Preguntas a los asistentes' }).closest('section');
+  expect(within(preguntas).getByRole('table', { name: 'Preguntas a los asistentes por día' })).toHaveTextContent('Miércoles, 11 de noviembre13');
+  expect(within(preguntas).getByRole('link', { name: /Ver opiniones/ })).toHaveAttribute('href', '/admin/reportes#opiniones-asistente');
 });
 
 test('el administrador conserva sus avisos de verificaciones en el menú lateral y una salida separada', async () => {
@@ -166,14 +172,69 @@ test('el administrador conserva sus avisos de verificaciones en el menú lateral
   expect(within(cuenta).getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument();
   // El menú lateral es el de la app: sin datos de la cuenta ni otro botón de cerrar sesión.
   const menu = screen.getByRole('navigation', { name: 'Menú principal' });
-  expect(within(menu).getAllByRole('link').filter((enlace) => enlace.classList.contains('menu-lateral__enlace')).map((enlace) => enlace.textContent)).toEqual(['Dashboard', 'Verificaciones', 'Profesionales', 'Usuarios', 'Reportes', 'Contenido']);
+  // Revisión del PO del 02-12-2026: el administrador no tiene «Configuración» y sí su asistente de IA.
+  expect(within(cuenta).queryByRole('link', { name: 'Configuración' })).not.toBeInTheDocument();
+  expect(within(menu).getAllByRole('link').filter((enlace) => enlace.classList.contains('menu-lateral__enlace')).map((enlace) => enlace.textContent)).toEqual(['Inicio', 'Verificaciones', 'Profesionales', 'Usuarios', 'Reportes', 'Contenido', 'Asistente IA']);
   expect(within(menu).queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument();
-  // Mismo menú contraído que los otros espacios (18-11-2026): se despliega al acercar el mouse y no tiene botón para contraerlo.
+  // El administrador usa la misma barra compacta y conserva los nombres accesibles.
   expect(menu).not.toHaveClass('menu-lateral--desplegado');
   expect(within(menu).queryByRole('button', { name: /Contraer menú|Expandir menú/ })).not.toBeInTheDocument();
   await u.hover(within(menu).getByRole('link', { name: 'Usuarios' }));
   expect(within(menu).getByText('Usuarios')).toBeInTheDocument();
   expect(within(menu).getByRole('link', { name: 'Usuarios' })).toHaveAttribute('href', '/admin/usuarios');
+});
+
+// Opiniones de los asistentes (revisión del PO del 02-12-2026).
+const OPINIONES = {
+  periodo: { dias: 30, desde: '2026-10-13', hasta: '2026-11-11', agrupacion: 'semana' },
+  resumen: { respuestas: 40, valoradas: 10, utiles: 8, noUtiles: 2, porcentajeUtil: 80, tasaValoracion: 25 },
+  porEspacio: [
+    { espacio: 'usuario', etiqueta: 'Asistente del usuario', respuestas: 30, valoradas: 8, utiles: 7, noUtiles: 1, porcentajeUtil: 88 },
+    { espacio: 'profesional', etiqueta: 'Asistente del profesional', respuestas: 10, valoradas: 2, utiles: 1, noUtiles: 1, porcentajeUtil: 50 },
+    { espacio: 'administrador', etiqueta: 'Asistente del administrador', respuestas: 0, valoradas: 0, utiles: 0, noUtiles: 0, porcentajeUtil: null },
+  ],
+  porTipo: [{ tipo: 'navegacion', etiqueta: 'Lleva a una sección', valoradas: 2, utiles: 1, noUtiles: 1, porcentajeUtil: 50 }],
+  porMotivo: [{ motivo: 'no_llevo', etiqueta: 'No me llevó a donde pedí', cantidad: 1 }],
+  porGrupo: [{ clave: '2026-11-09', desde: '2026-11-09', hasta: '2026-11-11', utiles: 8, noUtiles: 2 }],
+  usoPorGrupo: [{ clave: '2026-11-09', desde: '2026-11-09', hasta: '2026-11-11', usuario: 30, profesional: 10, administrador: 2 }],
+  noUtiles: [{
+    id: 9, fecha: '2026-11-10T15:00:00Z', espacio: 'profesional', tipo: 'navegacion', motivo: 'No me llevó a donde pedí',
+    comentario: 'Quería ir a Reservas', pregunta: 'Llévame a mis reservas', respuesta: 'Te llevo a Agenda.',
+  }],
+};
+
+test('las opiniones del asistente muestran el porcentaje útil, las preguntas por asistente y las respuestas que no sirvieron', async () => {
+  sesionAdmin();
+  const reporte = {
+    periodo: { dias: 30, desde: '2026-10-13', hasta: '2026-11-11', agrupacion: 'semana' }, anterior: { desde: '2026-09-13', hasta: '2026-10-12' },
+    crecimiento: { grupos: [], nuevas: 0, nuevasAnterior: 0, profesionalesNuevos: 0, usuariosActivos: 40, inactivas: 0, acumulado: [{ clave: '2026-11-09', desde: '2026-11-09', hasta: '2026-11-11', actual: true, total: 45 }] },
+    oferta: { embudo: { sinSolicitud: 0, pendiente: 0, verificado: 0, rechazado: 0 }, porEspecialidad: [], porComuna: [], verificacion: { aprobadas: 0, promedio: null, mediana: null } },
+    demanda: { grupos: [], reservas: 0, reservasAnterior: 0, canceladas: 0, tasaCancelacion: null, porEspecialidad: [], profesionalesConReservas: 0, verificados: 0 },
+    calidad: { resenas: 0, promedio: null, distribucion: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 }, conCita: 0 },
+    uso: { asistente: 0, comidas: 0, agua: 0, reservas: 0, favoritos: 0, planes: 0, usuariosActivos: 40 },
+    gimnasios: {
+      activos: 48, porComuna: [{ etiqueta: 'Melipilla', valor: 26 }], porTipo: [{ etiqueta: 'Gimnasio', valor: 30 }], conCalificacion: 41, promedioGoogle: 4.6,
+      resenasGoogle: 821, resenas: 2, promedio: 5, distribucion: { 5: 2, 4: 0, 3: 0, 2: 0, 1: 0 },
+    },
+  };
+  const fetch = simularApi({ '/api/administrador/reportes': reporte, '/api/administrador/asistente': OPINIONES });
+  renderizarApp('/admin/reportes#opiniones-asistente');
+  const opiniones = (await screen.findByRole('heading', { name: 'Opiniones del asistente' })).closest('section');
+  await waitFor(() => expect(within(opiniones).getByText('Respuestas útiles').closest('div')).toHaveTextContent('80 %8 de 10 valoradas'));
+  expect(opiniones).toHaveAttribute('id', 'opiniones-asistente');
+  expect(llamadasA(fetch, '/api/administrador/asistente').at(-1)[0]).toContain('dias=30');
+  expect(within(opiniones).getByRole('table', { name: 'Preguntas a cada asistente por período' })).toHaveTextContent('Del 9 nov al 11 nov30102');
+  expect(within(opiniones).getByRole('list', { name: 'Porcentaje de respuestas útiles por asistente' })).toHaveTextContent('Del profesional50 % (2)');
+  expect(within(opiniones).getByRole('list', { name: 'Motivos de las respuestas no útiles' })).toHaveTextContent('No me llevó a donde pedí1');
+  const noUtil = within(opiniones).getByText('Llévame a mis reservas').closest('li');
+  expect(noUtil).toHaveTextContent('Asistente del profesional');
+  expect(noUtil).toHaveTextContent('Lleva a una sección');
+  expect(noUtil).toHaveTextContent('Comentario«Quería ir a Reservas»');
+  // Gimnasios y el total de cuentas.
+  const gimnasios = screen.getByRole('heading', { name: 'Gimnasios' }).closest('section');
+  expect(within(gimnasios).getByText('Promedio en Google').closest('div')).toHaveTextContent('4,6 ★41 con calificación · 821 reseñas en Google');
+  expect(within(gimnasios).getByRole('list', { name: 'Gimnasios por comuna' })).toHaveTextContent('Melipilla26');
+  expect(screen.getByRole('table', { name: 'Total de cuentas al cierre de cada período' })).toHaveTextContent('Semana del 9 nov45');
 });
 
 test('los reportes muestran cada área una vez, cambian el período y se descargan en CSV', async () => {
@@ -188,7 +249,10 @@ test('los reportes muestran cada área una vez, cambian el período y se descarg
     calidad: { resenas: 3, promedio: 4.3, distribucion: { 5: 2, 4: 0, 3: 1, 2: 0, 1: 0 }, conCita: 2 },
     uso: { asistente: 12, comidas: 8, agua: 5, reservas: 6, favoritos: 4, planes: 2, usuariosActivos: 40 },
   });
-  const fetch = simularApi({ '/api/administrador/reportes': (url) => [200, reporte(Number(new URL(url, 'http://x').searchParams.get('dias')))] });
+  const fetch = simularApi({
+    '/api/administrador/reportes': (url) => [200, reporte(Number(new URL(url, 'http://x').searchParams.get('dias')))],
+    '/api/administrador/asistente': OPINIONES,
+  });
   renderizarApp('/admin/reportes');
   expect(await screen.findByRole('heading', { name: 'Crecimiento' })).toBeInTheDocument();
   expect(screen.getByText(/Del 13 de octubre de 2026 al 11 de noviembre de 2026, comparado con los 30 días anteriores\./)).toBeInTheDocument();

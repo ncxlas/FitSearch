@@ -13,7 +13,7 @@ import { etiquetaAtiende, precioCLP, URL_SUPERSALUD } from '../components/profes
 import { etiquetaModalidad } from '../services/formato.js';
 import { obtenerProfesional } from '../services/profesional.service.js';
 import './Profesionales.css';
-import { CATEGORIAS } from '../components/establecimientos/categorias.js';
+import { GIMNASIO } from '../components/establecimientos/gimnasio.js';
 import Avatar from '../components/Avatar.jsx';
 
 // Ficha de un profesional con sus datos públicos, favorito y reseñas (FS-HU-23, FS-HU-24).
@@ -23,10 +23,10 @@ export default function FichaProfesional({ idProfesional, vistaPrevia = false })
   const id = idProfesional ?? idRuta;
   const { state } = useLocation();
   // "Volver" regresa a la misma búsqueda desde la que se abrió la ficha. Revisión del PR #47: si se abrió desde la ficha
-  // de un centro de salud o gimnasio (FS-HU-25), regresa a ese establecimiento, con su nombre en el botón, y desde ahí
-  // su propio «Volver» sigue llevando a la búsqueda de establecimientos de la que se partió (desdeOrigen).
+  // de un gimnasio (FS-HU-25), regresa a ese gimnasio, con su nombre en el botón, y desde ahí su propio «Volver» sigue
+  // llevando a la búsqueda de gimnasios de la que se partió (desdeOrigen).
   const desde = typeof state?.desde === 'string' ? state.desde : '';
-  const desdeEstablecimiento = !vistaPrevia && Object.values(CATEGORIAS).some(({ ruta }) => new RegExp(`^${ruta}/\\d+$`).test(desde));
+  const desdeEstablecimiento = !vistaPrevia && new RegExp(`^${GIMNASIO.ruta}/\\d+$`).test(desde);
   let volverA = '/profesionales';
   let textoVolver = 'Volver a profesionales';
   if (vistaPrevia) {
@@ -215,7 +215,7 @@ function CertificacionesFicha({ profesional }) {
             <dd>
               Registro N.º {registroSis}
               <a href={URL_SUPERSALUD} target="_blank" rel="noopener noreferrer" className="experiencia-publica__verificar">
-                Comprobar en el registro <Icono nombre="flecha" tamano={14} /><span className="solo-lector"> (se abre en una pestaña nueva)</span>
+                Comprobar en el registro<span className="solo-lector"> (se abre en una pestaña nueva)</span>
               </a>
             </dd>
           </div>
@@ -227,7 +227,42 @@ function CertificacionesFicha({ profesional }) {
 
 // Pestaña «Lugar de atención»: la dirección, la comuna y la región, el mapa de FitSearch y, aparte y discreto, un enlace
 // para abrir el lugar en Google Maps.
+// SC-49 (revisión del 28-11-2026): si atiende en varios lugares, se listan todos (cada uno con «Ver horas aquí» y su
+// enlace a Google Maps) y el mapa muestra un marcador por lugar.
+const mapsDe = (lat, lng) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`;
+function LugaresFicha({ profesional }) {
+  const { nombre, modalidad, comuna, region, direccion, establecimiento, ubicacionLat, ubicacionLng, lugares } = profesional;
+  const todos = [
+    { clave: 'principal', titulo: establecimiento?.nombre || direccion || 'Lugar principal', detalle: [establecimiento?.nombre ? direccion || establecimiento?.direccion : null, [comuna, region].filter(Boolean).join(', ')].filter(Boolean).join(' · '), lat: ubicacionLat, lng: ubicacionLng },
+    ...lugares.map((l) => ({ clave: String(l.id), titulo: l.nombre, detalle: [l.direccion, l.comuna].filter(Boolean).join(', '), lat: l.ubicacionLat, lng: l.ubicacionLng })),
+  ];
+  const puntos = todos.filter((l) => l.lat != null && l.lng != null);
+  const verHoras = () => requestAnimationFrame(() => document.getElementById('horas')?.scrollIntoView?.({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+  return (
+    <div className="ficha-pestanas__contenido ficha__lugar-pestana">
+      <p className="ficha__lugares-resumen">Atiende en {todos.length} lugares, cada uno con su agenda.{modalidad === 'ambas' && ' También atiende online.'}</p>
+      <ul className="ficha__lugares">
+        {todos.map((l) => (
+          <li key={l.clave} className="ficha__lugar-item">
+            <Icono nombre="pin" tamano={18} />
+            <span className="ficha__lugar-texto"><strong>{l.titulo}</strong>{l.detalle && <span>{l.detalle}</span>}</span>
+            <span className="ficha__lugar-acciones">
+              <Link to={`?lugar=${l.clave}`} replace preventScrollReset onClick={verHoras} className="boton boton--secundario boton--compacto">Ver horas aquí</Link>
+              {l.lat != null && l.lng != null && (
+                <a className="ficha__google-maps" href={mapsDe(l.lat, l.lng)} target="_blank" rel="noopener noreferrer"
+                  aria-label={`Abrir ${l.titulo} en Google Maps (nueva pestaña)`}>Google Maps</a>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {puntos.length > 0 && <MapaLugar puntos={puntos} nombre={nombre} />}
+    </div>
+  );
+}
+
 function LugarFicha({ profesional }) {
+  if (profesional.lugares?.length) return <LugaresFicha profesional={profesional} />;
   const { nombre, modalidad, comuna, region, direccion, establecimiento, ubicacionLat, ubicacionLng } = profesional;
   const conMapa = ubicacionLat != null && ubicacionLng != null;
   const calle = direccion || establecimiento?.direccion;
@@ -243,7 +278,7 @@ function LugarFicha({ profesional }) {
       {conMapa && (
         <a className="ficha__google-maps" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${ubicacionLat},${ubicacionLng}`)}`}
           target="_blank" rel="noopener noreferrer" aria-label={`Abrir la ubicación de ${nombre} en Google Maps (nueva pestaña)`}>
-          Abrir en Google Maps <Icono nombre="flecha" tamano={14} />
+          Abrir en Google Maps
         </a>
       )}
     </div>

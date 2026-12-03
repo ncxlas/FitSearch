@@ -11,10 +11,12 @@ router.use('/auth', authRoutes);
 router.use('/perfil', perfilRoutes);
 router.use('/profesionales', require('./profesional.routes'));
 router.use('/especialidades', require('./especialidad.routes'));
-// Centros de salud y gimnasios (FS-HU-25).
+// Gimnasios (FS-HU-25; solo gimnasios desde el 30-11-2026, SC-50).
 router.use('/establecimientos', require('./establecimiento.routes'));
 router.use('/favoritos', require('./favorito.routes'));
 router.use('/clima', require('./clima.routes'));
+// «Cómo llegar» dentro de FitSearch (revisión del PO del 01-12-2026).
+router.use('/rutas', require('./ruta.routes'));
 router.use('/asistente', require('./asistente.routes'));
 router.use('/comidas', require('./comida.routes'));
 // Registro de agua del Inicio (FS-HU-33).
@@ -25,6 +27,10 @@ router.use('/verificaciones', require('./verificacion.routes'));
 router.use('/profesional', require('./actividadProfesional.routes'));
 // Chat entre usuario y profesional (FS-HU-31).
 router.use('/chats', require('./chats.routes'));
+// «Mis documentos» (SC-49): recetas, licencias, exámenes y otros papeles de cada cuenta.
+router.use('/documentos', require('./documentoUsuario.routes'));
+// Fichas por profesional del usuario en el historial de Mis citas (SC-49, 28-11-2026).
+router.use('/fichas', require('./fichaPaciente.routes'));
 // Progreso compartido con un profesional (SC-45).
 router.use('/compartir', require('./compartir.routes'));
 router.use('/', require('./agenda.routes'));

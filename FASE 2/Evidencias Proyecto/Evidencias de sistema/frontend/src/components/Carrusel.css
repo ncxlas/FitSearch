@@ -23,3 +23,38 @@
 @media (prefers-reduced-motion: reduce) {
   .carrusel__boton:disabled { transform: translateY(-50%); }
 }
+
+/* Carrusel también en escritorio (SC-49, revisión del 28-11-2026): la fila se desliza con encaje en cada tarjeta a
+   cualquier ancho. --carrusel-ancho es el ancho de cada tarjeta y --carrusel-margen lo que la fila sobresale hasta el borde
+   de su panel; cada pantalla los ajusta por tamaño. */
+.carrusel-siempre.carrusel-siempre {
+  display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: var(--carrusel-ancho, 80%);
+  margin-inline: calc(-1 * var(--carrusel-margen, 0px)); padding: 0.25rem var(--carrusel-margen, 0px) 0.5rem;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--carrusel-margen, 0px);
+  scrollbar-width: none;
+}
+.carrusel-siempre::-webkit-scrollbar { display: none; }
+.carrusel-siempre > * { min-width: 0; scroll-snap-align: start; }
+
+/* Avance automático: los puntos muestran la tarjeta actual y el botón lo pausa o lo reanuda. */
+.carrusel__controles { display: flex; align-items: center; justify-content: center; gap: 0.75rem; margin-top: 0.5rem; }
+.carrusel__puntos { display: flex; align-items: center; gap: 0.35rem; }
+.carrusel__punto {
+  width: 0.45rem; height: 0.45rem; border-radius: 999px; background: color-mix(in srgb, var(--color-texto-secundario) 40%, transparent);
+  transition: width 240ms var(--curva-salida, ease-out), background-color 240ms ease;
+}
+.carrusel__punto--actual { width: 1.25rem; background: var(--color-primario-vivo, #1a73e8); }
+.carrusel__pausa {
+  position: relative; display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0;
+  border: 1px solid var(--color-borde); border-radius: 50%; color: var(--color-primario-oscuro); background: var(--color-superficie);
+  cursor: pointer; transition: background-color 150ms ease, transform 160ms var(--curva-salida, ease-out);
+}
+.carrusel__pausa::before { content: ''; position: absolute; inset: -0.375rem; }
+.carrusel__pausa:active { transform: scale(var(--escala-presion, 0.96)); }
+.carrusel__pausa:focus-visible { outline: 3px solid var(--color-acento); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .carrusel__pausa:hover { background: var(--color-superficie-suave); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .carrusel__punto { transition: none; }
+}

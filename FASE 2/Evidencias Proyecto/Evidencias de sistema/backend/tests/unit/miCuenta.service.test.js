@@ -5,7 +5,9 @@ jest.mock('../../src/models/prisma', () => {
   const tx = {};
   ['planAlimentacion', 'planPersonalizado', 'metaPeso', 'registroPeso', 'planComida', 'permisoCompartir', 'accesoCompartido', 'registroComida', 'registroAgua', 'conversacion', 'usoAsistente',
     'favorito', 'listaEspera', 'chatCita', 'tokenRecuperacion', 'informacionSalud', 'perfilUsuario', 'datosCuenta',
-    'documentoProfesional', 'bloqueoAgenda', 'disponibilidad', 'profesional', 'reserva', 'usuario'].forEach((m) => { tx[m] = modelo(); });
+    'documentoProfesional', 'bloqueoAgenda', 'disponibilidad', 'profesional', 'reserva', 'usuario',
+    // SC-49: medidas propias, «Mis documentos» y los documentos enviados por el chat.
+    'porcionUsuario', 'documentoUsuario', 'mensajeCita'].forEach((m) => { tx[m] = modelo(); });
   tx.$queryRaw = jest.fn();
   tx.$transaction = jest.fn(async (f) => f(tx));
   return tx;
@@ -13,6 +15,7 @@ jest.mock('../../src/models/prisma', () => {
 jest.mock('../../src/services/google.service');
 jest.mock('../../src/services/aviso.service');
 jest.mock('../../src/services/documento.service');
+jest.mock('../../src/services/documentoUsuario.service');
 
 const bcrypt = require('bcryptjs');
 const { Prisma } = require('@prisma/client');
@@ -37,6 +40,8 @@ beforeEach(() => {
   prisma.$queryRaw.mockResolvedValue([{ versionSesion: 2, eliminadoEn: null }]);
   prisma.reserva.findMany.mockResolvedValue([]);
   prisma.documentoProfesional.findMany.mockResolvedValue([]);
+  prisma.documentoUsuario.findMany.mockResolvedValue([]);
+  prisma.mensajeCita.findMany.mockResolvedValue([]);
   documentos.eliminarArchivos.mockResolvedValue();
 });
 
@@ -57,7 +62,9 @@ describe('exportar', () => {
     prisma.usuario.findUnique.mockResolvedValue({
       ...cuenta(), rol: { nombre: 'usuario' }, fechaRegistro: new Date('2026-09-01T10:00:00Z'), datosCuenta: { usuarioId: 7, telefono: '+56 9 1234 5678' },
       perfil: { id: 1, usuarioId: 7, pesoKg: new Prisma.Decimal('70') }, informacionSalud: { condiciones: ['asma'] }, usoAsistente: null,
-      favoritos: [], resenas: [], reservas: [], listaEspera: [], conversaciones: [], registrosAgua: [], planesAlimentacion: [],
+      favoritos: [], resenas: [], reservas: [],
+      // Revisión del PO del 01-12-2026: las reseñas de gimnasios también se descargan.
+      resenasGimnasio: [{ id: 3, usuarioId: 7, establecimientoId: 4, puntaje: 5, comentario: 'Buen ambiente y buenas máquinas.', establecimiento: { nombre: 'Olimpo Gimnasio' } }], listaEspera: [], conversaciones: [], registrosAgua: [], planesAlimentacion: [], porciones: [], documentos: [],
       planesPersonalizados: [], metasPeso: [], registrosPeso: [], planesComida: [], permisosCompartir: [], accesosCompartidos: [],
       registrosComida: [{ id: 5, gramos: 120, alimento: { nombre: 'Pollo' } }],
       chats: [{ profesional: { especialidad: 'Nutrición', usuario: { nombre: 'Matías Rojas' } },
@@ -70,6 +77,7 @@ describe('exportar', () => {
     expect(datos.perfil).toEqual({ pesoKg: 70 });
     expect(datos.comidas).toEqual([{ gramos: 120, alimento: 'Pollo' }]);
     expect(datos.chats[0].mensajes.map((m) => m.autor)).toEqual(['Tú', 'Matías Rojas']);
+    expect(datos.resenasDeGimnasios).toEqual([expect.objectContaining({ gimnasio: 'Olimpo Gimnasio', puntaje: 5, comentario: 'Buen ambiente y buenas máquinas.' })]);
     expect(datos.fichaProfesional).toBeUndefined();
     expect(JSON.stringify(datos)).not.toMatch(/passwordHash|googleId|usuarioId/);
   });
@@ -126,6 +134,21 @@ describe('eliminar', () => {
     expect(prisma.profesional.update).not.toHaveBeenCalled();
     expect(avisos.avisarCuentaEliminada).toHaveBeenCalledWith(1, { nombre: 'Ana Pérez', rol: 'usuario' });
     expect(avisos.avisarHoraLiberada).toHaveBeenCalledWith(9);
+  });
+
+  // SC-49: «Mis documentos», las medidas propias y los archivos enviados por el chat se borran con la cuenta.
+  test('borra los documentos propios y los enviados por el chat (filas y archivos) y las medidas propias', async () => {
+    const documentosUsuario = require('../../src/services/documentoUsuario.service');
+    prisma.usuario.findUnique.mockResolvedValue(cuenta());
+    prisma.documentoUsuario.findMany.mockResolvedValue([{ clave: 'mio.data' }]);
+    prisma.mensajeCita.findMany.mockResolvedValue([
+      { adjunto: { tipo: 'documento', documento: { clave: 'chat.data' } } },
+      { adjunto: { tipo: 'plan_macros', plan: {} } },
+    ]);
+    await eliminar(7, { password: 'ClaveActual123' }, RELOJ);
+    expect(prisma.documentoUsuario.deleteMany).toHaveBeenCalledWith({ where: { usuarioId: 7 } });
+    expect(prisma.porcionUsuario.deleteMany).toHaveBeenCalledWith({ where: { usuarioId: 7 } });
+    expect(documentosUsuario.eliminarArchivos).toHaveBeenCalledWith(['mio.data', 'chat.data']);
   });
 
   test('una cuenta profesional pierde su ficha y sus documentos, y avisa a sus pacientes', async () => {

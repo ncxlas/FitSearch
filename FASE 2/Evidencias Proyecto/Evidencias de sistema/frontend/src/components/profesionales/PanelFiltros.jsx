@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import reglas from '@shared/reglas.json';
 import Icono from '../Icono.jsx';
@@ -21,7 +21,12 @@ function textoUbicacion({ buscando, estado }) {
 // inferior en celular y panel lateral derecho en escritorio; antes, en escritorio eran una franja fija sobre la lista
 // que le quitaba alto a la lista y al mapa. Todos son listas desplegables (SC-27). Cada cambio se aplica de inmediato
 // y queda en la URL.
-export default function PanelFiltros({ id, abierto, onCerrar, filtros, catalogo, ubicacion, onCambiar, onLimpiar, total, hayFiltros }) {
+// Revisión del PO del 01-12-2026: el directorio de gimnasios usa este mismo panel con sus campos (campos) y su catálogo
+// de servicios (catalogo.servicios); etiquetas cambia el nombre de un campo («Calificación mínima en Google»).
+const CAMPOS_PROFESIONALES = ['region', 'comuna', 'distancia', 'especialidad', 'modalidad', 'disponible', 'calificacion'];
+export default function PanelFiltros({
+  id, abierto, onCerrar, filtros, catalogo, ubicacion, onCambiar, onLimpiar, total, hayFiltros, campos = CAMPOS_PROFESIONALES, etiquetas = {},
+}) {
   const panel = useRef(null);
   const capa = useRef(null);
   useBloquearScroll(abierto);
@@ -78,6 +83,18 @@ export default function PanelFiltros({ id, abierto, onCerrar, filtros, catalogo,
   const regiones = catalogo.regiones ?? [];
   const comunasDe = (region) => (region ? regiones.find(({ nombre }) => nombre === region)?.comunas ?? [] : catalogo.comunas);
   const cambiarRegion = (region) => onCambiar({ region, ...(filtros.comuna && !comunasDe(region).includes(filtros.comuna) && { comuna: '' }) });
+  const titulo = (campo, porDefecto) => etiquetas[campo] ?? porDefecto;
+  const definiciones = {
+    region: () => lista('region', titulo('region', 'Región'), [['', 'Todas'], ...valores(regiones.map(({ nombre }) => nombre), filtros.region)], {}, cambiarRegion),
+    comuna: () => lista('comuna', titulo('comuna', 'Comuna'), [['', 'Todas'], ...valores(comunasDe(filtros.region), filtros.comuna)]),
+    distancia: () => lista('distancia', titulo('distancia', 'Distancia máxima'), [['', 'Sin límite'], ...distanciasKm.map((km) => [String(km), `Hasta ${km} km`])],
+      { 'aria-describedby': 'estado-ubicacion' }),
+    especialidad: () => lista('especialidad', titulo('especialidad', 'Especialidad'), [['', 'Todas'], ...valores(catalogo.especialidades ?? [], filtros.especialidad)]),
+    modalidad: () => lista('modalidad', titulo('modalidad', 'Modalidad'), [['', 'Todas'], ...filtroModalidad.map(({ valor, etiqueta }) => [valor, etiqueta])]),
+    disponible: () => lista('disponible', titulo('disponible', 'Con horas libres'), [['', 'Cualquier día'], ...filtroDisponible.map(({ valor, etiqueta }) => [valor, etiqueta])]),
+    calificacion: () => lista('calificacion', titulo('calificacion', 'Calificación mínima'), [['', 'Cualquiera'], ...calificacionesMinimas.map((n) => [String(n), `${n} estrellas o más`])]),
+    servicio: () => lista('servicio', titulo('servicio', 'Servicio'), [['', 'Cualquiera'], ...(catalogo.servicios ?? []).map(({ valor, etiqueta }) => [valor, etiqueta])]),
+  };
 
   return createPortal(
     <div ref={capa}>
@@ -88,14 +105,7 @@ export default function PanelFiltros({ id, abierto, onCerrar, filtros, catalogo,
           <h2>Filtros</h2>
           <button type="button" className="boton-icono panel-filtros__cerrar" aria-label="Cerrar filtros" onClick={onCerrar}><Icono nombre="cerrar" tamano={22} /></button>
         </div>
-        {lista('region', 'Región', [['', 'Todas'], ...valores(regiones.map(({ nombre }) => nombre), filtros.region)], {}, cambiarRegion)}
-        {lista('comuna', 'Comuna', [['', 'Todas'], ...valores(comunasDe(filtros.region), filtros.comuna)])}
-        {lista('distancia', 'Distancia máxima', [['', 'Sin límite'], ...distanciasKm.map((km) => [String(km), `Hasta ${km} km`])],
-          { 'aria-describedby': 'estado-ubicacion' })}
-        {lista('especialidad', 'Especialidad', [['', 'Todas'], ...valores(catalogo.especialidades, filtros.especialidad)])}
-        {lista('modalidad', 'Modalidad', [['', 'Todas'], ...filtroModalidad.map(({ valor, etiqueta }) => [valor, etiqueta])])}
-        {lista('disponible', 'Con horas libres', [['', 'Cualquier día'], ...filtroDisponible.map(({ valor, etiqueta }) => [valor, etiqueta])])}
-        {lista('calificacion', 'Calificación mínima', [['', 'Cualquiera'], ...calificacionesMinimas.map((n) => [String(n), `${n} estrellas o más`])])}
+        {campos.map((campo) => <Fragment key={campo}>{definiciones[campo]?.()}</Fragment>)}
         <div className="panel-filtros__pie">
           {hayFiltros && <button type="button" className="boton boton--secundario" onClick={onLimpiar}>Limpiar filtros</button>}
           <button type="button" className="boton boton--principal panel-filtros__ver" onClick={onCerrar}>

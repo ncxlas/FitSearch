@@ -58,18 +58,19 @@ describe('Ficha', () => {
 
   test('"Volver a profesionales" regresa a la misma búsqueda desde la que se abrió', async () => {
     simular(); renderizarApp('/profesionales?q=nutri');
-    await userEvent.click(await screen.findByRole('link', { name: 'Ana Demo' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Ver perfil de Ana Demo' }));
     await screen.findByRole('heading', { level: 1, name: 'Ana Demo' });
     await userEvent.click(screen.getByRole('link', { name: 'Volver a profesionales' }));
     expect(await screen.findByRole('searchbox', { name: 'Buscar profesionales' })).toHaveValue('nutri');
   });
 
-  // Revisión del PR #47: desde la ficha de un centro de salud o gimnasio, «Volver» regresa a ese establecimiento.
-  test('abierta desde un centro de salud, «Volver» regresa a ese centro con su nombre', async () => {
+  // Revisión del PR #47: desde la ficha de un gimnasio, «Volver» regresa a ese gimnasio (los centros de salud salieron
+  // de FitSearch el 30-11-2026, SC-50).
+  test('abierta desde un gimnasio, «Volver» regresa a ese gimnasio con su nombre', async () => {
     simular();
-    renderizarApp({ pathname: '/profesionales/1', state: { desde: '/centros-salud/3', origen: 'Centro Médico Demo', desdeOrigen: '/centros-salud?comuna=%C3%91u%C3%B1oa' } });
+    renderizarApp({ pathname: '/profesionales/1', state: { desde: '/gimnasios/3', origen: 'Gimnasio Demo', desdeOrigen: '/gimnasios?comuna=%C3%91u%C3%B1oa' } });
     await screen.findByRole('heading', { level: 1, name: 'Ana Demo' });
-    expect(screen.getByRole('link', { name: 'Volver a Centro Médico Demo' })).toHaveAttribute('href', '/centros-salud/3');
+    expect(screen.getByRole('link', { name: 'Volver a Gimnasio Demo' })).toHaveAttribute('href', '/gimnasios/3');
     expect(screen.queryByRole('link', { name: 'Volver a profesionales' })).not.toBeInTheDocument();
   });
 

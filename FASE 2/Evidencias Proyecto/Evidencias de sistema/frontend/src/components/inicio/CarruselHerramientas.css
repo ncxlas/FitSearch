@@ -1,5 +1,8 @@
 .carrusel-herramientas { min-width: 0; margin-top: 2rem; }
 .carrusel-herramientas__ventana { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: thin; scrollbar-color: var(--p-borde-fuerte) transparent; }
+/* En la portada la cinta va de borde a borde: anula el margen compartido de la sección (--p-margen). */
+.portada .carrusel-herramientas__ventana { margin-inline: calc(-1 * var(--p-margen)); scroll-padding-inline: var(--p-margen); }
+.portada .carrusel-herramientas__ventana:focus-visible { outline-offset: -3px; }
 .carrusel-herramientas__ventana--animada { overflow-x: hidden; scroll-snap-type: none; touch-action: pan-y; cursor: grab; }
 .carrusel-herramientas__ventana--arrastrando { cursor: grabbing; user-select: none; }
 .portada .carrusel-herramientas .portada__herramientas {

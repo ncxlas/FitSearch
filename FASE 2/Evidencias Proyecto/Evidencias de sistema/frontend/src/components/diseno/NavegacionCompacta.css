@@ -86,35 +86,47 @@
 .mensajes-flotantes__vacio { align-self: center; color: var(--color-texto-secundario); padding: 1.5rem; text-align: center; }
 
 @media (min-width: 64rem) {
-  .app { --margen-pantalla: 2rem; --ancho-menu-reservado: 5rem; }
+  .app { --margen-pantalla: 2rem; }
   .app .encabezado { display: none; }
-  .app .app__cuerpo { padding-inline-start: calc(var(--ancho-menu-reservado) + var(--margen-pantalla)); }
+  .app .app__cuerpo { padding-inline-start: calc(var(--ancho-menu) + var(--margen-pantalla)); }
   .app .app__contenido { padding-bottom: 4rem; }
-  .app .navegacion-lateral { width: var(--ancho-menu); padding-block: .75rem; transform: none; visibility: visible; transition: width 180ms ease; }
-  .app .navegacion-lateral--desplegada { --ancho-menu: 16rem; }
-  .app .menu-lateral--desplegado { width: 100%; margin: 0; box-shadow: none; }
-  .app .menu-lateral__lista { flex: 0 1 auto; margin-block: auto; }
-  .app .menu-lateral__cabecera { padding-inline: .25rem; }
+  .app .navegacion-lateral {
+    --ancho-columna-iconos: calc(var(--ancho-menu) - 1rem);
+    width: var(--ancho-menu); padding: .75rem 0; transform: none; visibility: visible; transition: width 180ms ease;
+  }
+  .app .navegacion-lateral--desplegada { width: 16rem; box-shadow: 10px 0 24px rgb(6 38 63 / 12%); }
+  .app .menu-lateral__lista { flex: 0 1 auto; margin-block: auto; padding-inline: 0; }
+  .app .menu-lateral__cabecera { justify-content: flex-start; padding-inline: 0; }
   .app .menu-lateral__cabecera > button { display: none; }
-  .app .menu-lateral__marca .marca > span { max-width: 0; overflow: hidden; opacity: 0; transition: max-width 180ms ease, opacity 120ms ease; }
-  .app .menu-lateral__marca .marca { gap: 0; }
-  .app .menu-lateral__enlace .menu-lateral__texto, .app .menu-lateral__enlace .etiqueta-proximamente, .app .menu-sesion > button .menu-lateral__texto { width: 0; opacity: 0; overflow: hidden; flex-shrink: 0; }
-  .app .navegacion-lateral--desplegada .menu-lateral__marca .marca > span { max-width: 11rem; opacity: 1; }
-  .app .navegacion-lateral--desplegada .menu-lateral__marca .marca { gap: .7rem; }
-  .app .navegacion-lateral--desplegada .menu-lateral__texto, .app .navegacion-lateral--desplegada .etiqueta-proximamente { width: auto; opacity: 1; }
-  .app .menu-lateral__enlace .notificaciones__contador { position: absolute; top: .1rem; right: .1rem; min-width: 1rem; height: 1rem; font-size: .65rem; }
+  .app .menu-lateral__marca { width: 100%; }
+  /* El logo, los iconos y las etiquetas usan las mismas columnas al abrir y cerrar. */
+  .app :is(.menu-lateral__marca .marca, .menu-lateral__enlace, .menu-sesion > button) {
+    display: grid; grid-template-columns: var(--ancho-columna-iconos) minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr); align-items: center; width: 100%; gap: 0; padding: 0; overflow: hidden;
+  }
+  .app :is(.menu-lateral__enlace, .menu-sesion > button) { block-size: 3rem; min-height: 3rem; }
+  .app :is(.menu-lateral__marca .marca > img, .menu-lateral__enlace > .icono, .menu-lateral__enlace > .avatar-navegacion, .menu-sesion > button > .icono) {
+    grid-area: 1 / 1; justify-self: center;
+  }
+  .app .navegacion-lateral :is(.menu-lateral__marca .marca > span, .menu-lateral__texto) {
+    grid-area: 1 / 2; overflow: hidden; text-align: start; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .app .navegacion-lateral .etiqueta-proximamente { grid-area: 1 / 3; margin-inline-end: .5rem; }
+  .app .navegacion-lateral :is(.menu-lateral__marca .marca > span, .menu-lateral__texto, .etiqueta-proximamente) {
+    opacity: 0; transition: opacity 120ms ease;
+  }
+  .app .navegacion-lateral--desplegada :is(.menu-lateral__marca .marca > span, .menu-lateral__texto, .etiqueta-proximamente) {
+    opacity: 1;
+  }
+  .app .menu-lateral__enlace .notificaciones__contador {
+    position: absolute; top: .1rem; inset-inline-start: calc(var(--ancho-columna-iconos) / 2 + .35rem);
+    margin: 0; min-width: 1rem; height: 1rem; font-size: .65rem;
+  }
 
   .app .menu-lateral__fondo, .app .barra-inferior { display: none; }
   .mensajes-flotantes--ampliado .mensajes-flotantes__cuerpo { grid-template-columns: 16rem minmax(0, 1fr); }
   .mensajes-flotantes--ampliado .mensajes-flotantes__lista { display: block; border-right: 1px solid var(--color-borde); }
   .mensajes-flotantes--ampliado .mensajes-flotantes__chat { display: flex; }
-}
-@media (min-width: 64rem) and (hover: none) {
-  .app { --ancho-menu-reservado: 16rem; }
-  .app .navegacion-lateral { --ancho-menu: 16rem; }
-  .app .menu-lateral__marca .marca > span { max-width: 11rem; opacity: 1; }
-  .app .menu-lateral__marca .marca { gap: .7rem; }
-  .app .menu-lateral__enlace .menu-lateral__texto, .app .menu-lateral__enlace .etiqueta-proximamente, .app .menu-sesion > button .menu-lateral__texto { width: auto; opacity: 1; }
 }
 @media (max-width: 63.99rem) {
   .mensajes-flotantes { right: .75rem; bottom: calc(4rem + env(safe-area-inset-bottom)); }
@@ -133,4 +145,10 @@
   }
   .menu-mas__panel > button:hover, .menu-mas__panel > a:hover { background: var(--color-superficie-suave); }
 }
-@media (prefers-reduced-motion: reduce) { .app .navegacion-lateral, .app .menu-lateral__marca .marca > span { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .app .navegacion-lateral,
+  .app .navegacion-lateral :is(.menu-lateral__marca .marca > span, .menu-lateral__texto, .etiqueta-proximamente) { transition: none; }
+}
+
+/* SC-49: cuántas cuentas hay guardadas para cambiar entre ellas. */
+.menu-mas__contador { margin-left: auto; min-width: 1.4rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: var(--color-info-fondo); color: var(--color-primario-vivo); font-size: 0.75rem; font-weight: 700; text-align: center; }

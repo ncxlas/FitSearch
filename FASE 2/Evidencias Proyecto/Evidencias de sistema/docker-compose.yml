@@ -57,8 +57,10 @@ services:
       IA_API_KEY: ${IA_API_KEY:-}
       IA_MENSAJES_POR_DIA: ${IA_MENSAJES_POR_DIA:-30}
       VERIFICATION_STORAGE_DIR: /app/backend/storage/verificaciones
+      DOCUMENTS_STORAGE_DIR: /app/backend/storage/documentos
     volumes:
       - verificaciones:/app/backend/storage/verificaciones
+      - documentos:/app/backend/storage/documentos
     ports:
       - "${PUERTO_API:-3000}:3000"
 
@@ -78,3 +80,4 @@ services:
 volumes:
   mysql-datos:
   verificaciones:
+  documentos:

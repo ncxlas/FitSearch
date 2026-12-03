@@ -66,6 +66,15 @@ const listaDeCatalogo = (campo, catalogo, { obligatoria, mensajeVacia }) =>
 const salud = [
   listaDeCatalogo('condicionesMedicas', catalogoSalud.condicionesMedicas,
     { obligatoria: true, mensajeVacia: 'Indica si tienes alguna condición médica (o marca "Ninguna")' }),
+  // SC-49: al marcar «Otra» se escribe cuál es (2 a 100 caracteres); sin «Otra», el campo se ignora.
+  body('condicionOtra').custom((valor, { req }) => {
+    if (!Array.isArray(req.body.condicionesMedicas) || !req.body.condicionesMedicas.includes('otra')) return true;
+    const texto = typeof valor === 'string' ? valor.trim() : '';
+    const { min, max } = catalogoSalud.condicionOtra;
+    if (texto.length < min) throw new Error('Escribe cuál es tu otra condición médica');
+    if (texto.length > max) throw new Error(`La otra condición médica admite hasta ${max} caracteres`);
+    return true;
+  }),
   body('tomaMedicamentos').isBoolean({ strict: true }).withMessage('Indica si tomas algún medicamento regularmente'),
   listaDeCatalogo('medicamentos', catalogoSalud.medicamentos, { obligatoria: false })
     .custom((lista, { req }) => {

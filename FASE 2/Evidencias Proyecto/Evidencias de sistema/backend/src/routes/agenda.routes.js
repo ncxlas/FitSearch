@@ -10,6 +10,8 @@ const bloque = [
   body('fecha').isString(),
   body('horaInicio').isString(),
   body('horaFin').isString(),
+  // SC-49: lugar del horario (sin indicar o null = el principal de la ficha).
+  body('ubicacionId').optional({ values: 'null' }).isInt({ min: 1, max: 2147483647 }).withMessage('Elige uno de tus lugares de atención').toInt(),
 ];
 router.get(
   '/disponibilidades',
@@ -103,6 +105,8 @@ router.post(
   // Presencial u online cuando el profesional atiende de ambas formas, y si es la primera visita (09-11-2026).
   body('modalidad').optional().isString(),
   body('primeraVisita').optional().isBoolean().withMessage('Indica si es tu primera visita').toBoolean(true),
+  // SC-49: si la persona aún no tiene RUT, lo indica al reservar su primera hora.
+  body('rut').optional().isString().withMessage('Ingresa tu RUT'),
   validar,
   async (req, res) =>
     res
@@ -119,5 +123,13 @@ router.patch(
     const { id, estado } = matchedData(req);
     res.json(await servicio.cambiarReserva(req.usuario, id, estado));
   },
+);
+// SC-49: la persona confirma que asistirá (desde el recordatorio por correo o desde «Confirmar hora» en Mis citas).
+router.post(
+  '/reservas/:id/asistencia',
+  autorizarRoles('usuario'),
+  id(),
+  validar,
+  async (req, res) => res.json(await servicio.confirmarAsistencia(req.usuario, matchedData(req).id)),
 );
 module.exports = router;

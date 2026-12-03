@@ -39,7 +39,8 @@ describe('Resultados', () => {
     const fichaCamila = screen.getByRole('heading', { name: 'Camila Demo' }).closest('article');
     expect(within(fichaCamila).getByText('Sin reseñas aún')).toBeInTheDocument();
     expect(screen.getByText('2 profesionales encontrados')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ana Demo' })).toHaveAttribute('href', '/profesionales/1');
+    // Revisión del 28-11-2026: el nombre abre el mapa; «Ver perfil» lleva a la ficha.
+    expect(screen.getByRole('link', { name: 'Ver perfil de Ana Demo' })).toHaveAttribute('href', '/profesionales/1');
   });
 
   test('el encabezado no tiene buscador falso ni acceso a Profesionales (ya están el menú lateral y la barra inferior)', async () => {
@@ -72,7 +73,8 @@ describe('Resultados', () => {
     let responder;
     vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
       if (url.includes('/filtros')) return respuestaJson(200, FILTROS);
-      if (url.includes('modalidad=online')) return new Promise((resolver) => { responder = () => resolver(respuestaJson(200, listado([camila]))); });
+      // El mapa pide todos los resultados por su cuenta (/mapa): esa consulta responde de inmediato.
+      if (url.includes('modalidad=online') && !url.includes('/mapa')) return new Promise((resolver) => { responder = () => resolver(respuestaJson(200, listado([camila]))); });
       return respuestaJson(200, listado([fichaProfesional(), camila]));
     });
     renderizarApp('/profesionales');

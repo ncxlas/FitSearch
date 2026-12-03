@@ -12,9 +12,43 @@ import Avatar from '../Avatar.jsx';
 // la del buscador junto al mapa (SC-27): horizontal, con «Ver en el mapa» y resaltada cuando su marcador lo está.
 // Con la foto de perfil del profesional, o sus iniciales si no tiene (15-11-2026).
 
+// Una agenda por lugar (SC-49, revisión del 28-11-2026): si el profesional atiende en varios lugares, la tarjeta muestra
+// cada dirección con sus próximas horas. Cada hora abre la ficha con esa hora y ese lugar elegidos.
+const nombreAgenda = (a) => (a.id ? [a.nombre, a.direccion].filter(Boolean).join(' · ') : a.direccion || 'Lugar principal');
+function AgendasPorLugar({ profesional, desde }) {
+  const { id, nombre, agendas } = profesional;
+  const estado = desde ? { desde } : undefined;
+  return (
+    <div className="tarjeta-profesional__agendas">
+      <p className="tarjeta-profesional__proxima"><Icono nombre="calendario" tamano={15} /> Atiende en {agendas.length} lugares, cada uno con su agenda</p>
+      {agendas.map((a) => {
+        const lugar = `${nombreAgenda(a)}${a.comuna ? `, ${a.comuna}` : ''}`;
+        return (
+          <div key={a.id ?? 'principal'} className="tarjeta-profesional__agenda">
+            <p className="tarjeta-profesional__agenda-lugar"><Icono nombre="pin" tamano={14} /> <strong>{nombreAgenda(a)}</strong>{a.comuna && <span>{a.comuna}</span>}</p>
+            {a.horas.length ? (
+              <ul className="tarjeta-profesional__horarios" aria-label={`Horas disponibles con ${nombre} en ${lugar}`}>
+                {a.horas.map((h) => (
+                  <li key={h.id}>
+                    <Link to={`/profesionales/${id}?hora=${h.id}&lugar=${a.id ?? 'principal'}`} state={estado} className="hora-rapida"
+                      aria-label={`Reservar con ${nombre} en ${lugar} el ${diaCorto(h.fecha)} a las ${h.horaInicio}`}>
+                      <span>{diaCorto(h.fecha).split(' ').slice(0, 2).join(' ')}</span><strong>{h.horaInicio}</strong>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="tarjeta-profesional__sin-horas">Sin horas próximas en este lugar</p>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 // Próximas horas libres (09-11-2026): cada una abre la ficha con esa hora elegida.
 function HorasDisponibles({ profesional, desde }) {
   const { id, nombre, proximaHora, proximasHoras = [] } = profesional;
+  if (profesional.agendas?.length > 1) return <AgendasPorLugar profesional={profesional} desde={desde} />;
   if (!proximaHora) return <p className="tarjeta-profesional__sin-horas">Sin horas disponibles por ahora</p>;
   const estado = desde ? { desde } : undefined;
   return (
@@ -49,16 +83,27 @@ export default function TarjetaProfesional({
   );
 
   if (variante === 'fila') {
+    const idTitulo = idElemento ? `${idElemento}-nombre` : undefined;
     const clases = ['tarjeta-profesional', 'tarjeta-profesional--fila',
       seleccionado && 'tarjeta-profesional--seleccionada', resaltado && 'tarjeta-profesional--resaltada'].filter(Boolean).join(' ');
     // El mouse o el foco sobre la tarjeta resaltan su marcador en el mapa.
     const resaltar = onResaltar && { onMouseEnter: () => onResaltar(id), onMouseLeave: () => onResaltar(null),
       onFocus: () => onResaltar(id), onBlur: () => onResaltar(null) };
+    // Revisión del 28-11-2026: si atiende presencial, tocar la tarjeta lo abre en el mapa (con todos sus lugares) en vez de
+    // ir directo a su perfil; «Ver perfil» queda como enlace propio.
+    const abreMapa = Boolean(onVerEnMapa);
+    const nombreTarjeta = abreMapa ? (
+      <button type="button" className="tarjeta-profesional__abrir-mapa" aria-pressed={seleccionado} onClick={onVerEnMapa}
+        aria-describedby={`ver-mapa-${id}`}>
+        {nombre}
+      </button>
+    ) : enlace;
     return (
-      <article id={idElemento} className={clases} {...resaltar}>
+      <article id={idElemento} tabIndex={idElemento ? -1 : undefined} aria-labelledby={idTitulo}
+        className={`${clases}${abreMapa ? ' tarjeta-profesional--abre-mapa' : ''}`} {...resaltar}>
         <Avatar className="tarjeta-profesional__iniciales" nombre={nombre} fotoUrl={profesional.fotoUrl} />
         <div className="tarjeta-profesional__cuerpo">
-          <Titulo className="tarjeta-profesional__nombre">{enlace}</Titulo>
+          <Titulo id={idTitulo} className="tarjeta-profesional__nombre">{nombreTarjeta}</Titulo>
           <p className="tarjeta-profesional__linea">
             <span className="tarjeta-profesional__especialidad">{especialidad}</span>
             <span className="tarjeta-profesional__modalidad">{etiquetaModalidad(modalidad)}</span>
@@ -77,13 +122,14 @@ export default function TarjetaProfesional({
           <p className="tarjeta-profesional__descripcion">{presentacion || 'Este profesional todavía no ha escrito su presentación.'}</p>
           {'proximaHora' in profesional && <HorasDisponibles profesional={profesional} desde={desde} />}
           <div className="tarjeta-profesional__acciones">
-            {onVerEnMapa && (
-              <button type="button" className="tarjeta-profesional__ver-mapa" aria-pressed={seleccionado}
-                aria-label={`Ver en el mapa a ${nombre}`} onClick={onVerEnMapa}>
-                <Icono nombre="pin" tamano={16} /> Ver en el mapa
-              </button>
+            {abreMapa && (
+              <span id={`ver-mapa-${id}`} className="tarjeta-profesional__ver-mapa" aria-hidden="true">
+                <Icono nombre="pin" tamano={16} /> {seleccionado ? 'Viendo en el mapa' : profesional.lugares?.length ? `Ver sus ${profesional.lugares.length + 1} lugares en el mapa` : 'Ver en el mapa'}
+              </span>
             )}
-            <span className="tarjeta-profesional__ver" aria-hidden="true">Ver perfil <Icono nombre="flecha" tamano={16} /></span>
+            {abreMapa
+              ? <Link to={`/profesionales/${id}`} state={desde ? { desde } : undefined} className="tarjeta-profesional__ver tarjeta-profesional__ver--enlace" aria-label={`Ver perfil de ${nombre}`}>Ver perfil</Link>
+              : <span className="tarjeta-profesional__ver" aria-hidden="true">Ver perfil</span>}
           </div>
         </div>
         <BotonFavorito profesional={profesional} onCambio={onCambioFavorito} className="tarjeta-profesional__favorito" />
@@ -107,7 +153,7 @@ export default function TarjetaProfesional({
           <>
             <span className="tarjeta-profesional__modalidad">{etiquetaModalidad(modalidad)}</span>
             <p className="tarjeta-profesional__descripcion">{presentacion || 'Este profesional todavía no ha escrito su presentación.'}</p>
-            <span className="tarjeta-profesional__ver" aria-hidden="true">Ver perfil y reseñas <Icono nombre="flecha" tamano={16} /></span>
+            <span className="tarjeta-profesional__ver" aria-hidden="true">Ver perfil y reseñas</span>
           </>
         )}
       </div>

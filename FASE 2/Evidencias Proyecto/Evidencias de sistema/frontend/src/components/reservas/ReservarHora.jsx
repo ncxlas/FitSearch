@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import CampoRut from './CampoRut.jsx';
+import useRutPendiente from './useRutPendiente.js';
+import './LugaresReserva.css';
+import { MENSAJE_RUT, normalizarRut } from '../../services/validaciones.js';
 import { Link, useSearchParams } from 'react-router-dom';
 import Alerta from '../Alerta.jsx';
 import Icono from '../Icono.jsx';
@@ -109,11 +113,35 @@ export default function ReservarHora({ profesional }) {
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [enviada, setEnviada] = useState(null);
+  // SC-49: el RUT se pide una sola vez, al reservar la primera hora.
+  const [pideRut, setPideRut] = useState(false);
+  const [rutPendiente] = useRutPendiente();
+  const [rut, setRut] = useState('');
+  const [errorRut, setErrorRut] = useState('');
+  const conRut = rutPendiente || pideRut;
   const campoMensaje = useRef(null);
   const tituloEnviada = useRef(null);
 
+  // SC-49 (feedback de usuaria): si atiende en varios lugares, cada uno tiene su agenda. Se elige el lugar y se ven solo
+  // sus horas. ?lugar= llega desde «Ver horas en…» del mapa; con ?hora= se toma el lugar de esa hora.
+  const otrosLugares = modalidad === 'online' ? [] : profesional.lugares ?? [];
+  const lugares = otrosLugares.length ? [
+    { clave: 'principal', titulo: profesional.comuna || 'Lugar principal', detalle: direccionDe(profesional) || null, ubicacionId: null },
+    ...otrosLugares.map((l) => ({ clave: String(l.id), titulo: l.comuna || l.nombre, detalle: [l.nombre, l.direccion].filter(Boolean).join(' · '), ubicacionId: l.id })),
+  ] : [];
+  const [lugarElegido, setLugarElegido] = useState(null);
+  // «Ver horas aquí» del perfil (28-11-2026) cambia ?lugar=: manda sobre el lugar que se había elegido a mano.
+  const lugarParametro = parametros.get('lugar');
+  const [parametroAnterior, setParametroAnterior] = useState(lugarParametro);
+  if (parametroAnterior !== lugarParametro) { setParametroAnterior(lugarParametro); setLugarElegido(null); }
+  const todos = datos?.horarios || [];
+  const lugarDeLaHora = todos.find((b) => b.id === horaPedida);
+  const lugarPedido = lugares.find((l) => l.clave === parametros.get('lugar'))?.clave;
+  const claveLugar = lugares.length
+    ? lugarElegido ?? (lugarDeLaHora ? String(lugarDeLaHora.ubicacionId ?? 'principal') : lugarPedido ?? 'principal') : null;
+  const lugarActual = lugares.find((l) => l.clave === claveLugar) ?? null;
   // Días con horas libres (la API solo entrega horas futuras y sin reserva activa).
-  const horarios = datos?.horarios || [];
+  const horarios = lugarActual ? todos.filter((b) => (b.ubicacionId ?? null) === lugarActual.ubicacionId) : todos;
   const porDia = new Map();
   for (const bloque of horarios) porDia.set(bloque.fecha, [...(porDia.get(bloque.fecha) || []), bloque]);
   const fechas = [...porDia.keys()].sort();
@@ -123,7 +151,7 @@ export default function ReservarHora({ profesional }) {
   const fechasDelMes = fechas.filter((fecha) => fecha.startsWith(mes));
   const dia = fechasDelMes.includes(diaElegido) ? diaElegido : bloque?.fecha.startsWith(mes) ? bloque.fecha : fechasDelMes[0];
   const bloquesDelDia = porDia.get(dia) || [];
-  const preelegida = Boolean(datos && horaPedida && horarios.some((b) => b.id === horaPedida));
+  const preelegida = Boolean(datos && ((horaPedida && horarios.some((b) => b.id === horaPedida)) || lugarPedido));
 
   // Si llegó con una hora elegida, la sección de reserva queda a la vista.
   useEffect(() => {
@@ -148,12 +176,15 @@ export default function ReservarHora({ profesional }) {
   };
   async function enviar(evento) {
     evento.preventDefault();
-    setOcupado(true);
     setError('');
+    setErrorRut('');
+    if (conRut && !normalizarRut(rut)) { setErrorRut(MENSAJE_RUT); return; }
+    setOcupado(true);
     try {
       const cuerpo = {
         disponibilidadId: bloque.id, mensaje, primeraVisita,
         ...(modalidad === 'ambas' && { modalidad: modalidadElegida }),
+        ...(conRut && { rut: normalizarRut(rut) }),
       };
       const { reserva } = await solicitar('/reservas', { metodo: 'POST', cuerpo });
       setEnviada({ ...reserva, horario: reserva?.horario || bloque });
@@ -161,6 +192,8 @@ export default function ReservarHora({ profesional }) {
       setMensaje('');
       setRevision((r) => r + 1);
     } catch (e) {
+      // SC-49: sin RUT en la cuenta (o uno ya usado por otra cuenta), el campo lo explica sin perder lo escrito.
+      if (e.detalles?.rut) { setPideRut(true); setErrorRut(e.detalles.rut); return; }
       setError(e.message);
       if (e.estado === 409 && e.detalles?.motivo !== 'limite_por_profesional') {
         // Otra persona tomó la hora: se vuelve a elegir con las horas actualizadas, conservando el mensaje.
@@ -175,7 +208,15 @@ export default function ReservarHora({ profesional }) {
 
   const agregarAlCalendario = () => {
     const { horario } = enviada;
-    descargarIcs(crearIcs({ id: enviada.id, horario, profesional, lugar: lugarDe(profesional) }), `cita-fitsearch-${horario.fecha}.ics`);
+    const lugar = lugarActual && lugarActual.ubicacionId ? [lugarActual.detalle, lugarActual.titulo].filter(Boolean).join(', ') : lugarDe(profesional);
+    descargarIcs(crearIcs({ id: enviada.id, horario, profesional, lugar }), `cita-fitsearch-${horario.fecha}.ics`);
+  };
+  const cambiarLugar = (clave) => {
+    setLugarElegido(clave);
+    setMesElegido(null);
+    setDiaElegido(null);
+    setBloqueId(null);
+    setPaso('elegir');
   };
 
   let contenido;
@@ -230,6 +271,9 @@ export default function ReservarHora({ profesional }) {
         <Link to={`/mensajes?reserva=${reservaActiva.id}`}>Escríbele un mensaje</Link>.
       </p>
     );
+  } else if (!fechas.length && lugarActual && todos.length) {
+    // SC-49: sin horas en este lugar, pero sí en otro.
+    contenido = <p className="agenda__vacio" role="status">No hay horas disponibles en {lugarActual.titulo} por ahora. Elige otro lugar para ver sus horas.</p>;
   } else if (!fechas.length) {
     contenido = <ListaEspera profesionalId={profesionalId} nombre={nombre} />;
   } else {
@@ -243,6 +287,7 @@ export default function ReservarHora({ profesional }) {
           <ul className="reserva__datos">
             <li><Icono nombre="reloj" tamano={18} /> {duracionDe(bloque ? [bloque] : bloquesDelDia)}</li>
             <li><Icono nombre={modalidad === 'presencial' ? 'pin' : 'video'} tamano={18} /> {etiquetaModalidad(modalidad)}</li>
+            {lugarActual && <li><Icono nombre="pin" tamano={18} /> {lugarActual.titulo}{lugarActual.detalle ? ` · ${lugarActual.detalle}` : ''}</li>}
             <li><Icono nombre="globo" tamano={18} /> Hora de Chile (Santiago)</li>
             {bloque && (
               <li className="reserva__datos-elegido">
@@ -274,6 +319,7 @@ export default function ReservarHora({ profesional }) {
               <Opciones nombre="modalidad" leyenda="¿Cómo quieres atenderte?" valor={modalidadElegida}
                 opciones={[['presencial', 'Presencial'], ['online', 'Online']]} onCambiar={setModalidadElegida} />
             )}
+            {conRut && <CampoRut id={`rut-reserva-${profesionalId}`} valor={rut} onCambio={(v) => { setRut(v); setErrorRut(''); }} error={errorRut} disabled={ocupado} />}
             <button className="boton boton--principal" disabled={ocupado || primeraVisita === null || (modalidad === 'ambas' && !modalidadElegida)}>
               {ocupado ? 'Enviando…' : 'Enviar solicitud de reserva'}
             </button>
@@ -325,6 +371,24 @@ export default function ReservarHora({ profesional }) {
   return (
     <section ref={seccion} className="ficha__seccion reservar" aria-labelledby="titulo-reservar">
       <h2 id="titulo-reservar">Reservar una hora</h2>
+      {/* SC-49: un profesional con varios lugares tiene una agenda por lugar. */}
+      {lugares.length > 0 && paso !== 'enviada' && !reservaActiva && (
+        <fieldset className="reservar__lugares">
+          <legend>¿Dónde quieres atenderte?</legend>
+          <div className="reservar__lugares-opciones">
+            {lugares.map((l) => {
+              const cantidad = todos.filter((b) => (b.ubicacionId ?? null) === l.ubicacionId).length;
+              return (
+                <button key={l.clave} type="button" className="reservar__lugar" aria-pressed={claveLugar === l.clave} onClick={() => cambiarLugar(l.clave)}>
+                  <strong>{l.titulo}</strong>
+                  {l.detalle && <span>{l.detalle}</span>}
+                  {datos && <small>{cantidad ? `${cantidad} ${cantidad === 1 ? 'hora' : 'horas'}` : 'Sin horas'}</small>}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
       {error && <Alerta>{error}</Alerta>}
       {contenido}
     </section>

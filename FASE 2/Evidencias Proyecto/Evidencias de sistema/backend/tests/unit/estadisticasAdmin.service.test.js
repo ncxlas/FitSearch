@@ -33,6 +33,9 @@ beforeEach(() => {
   modelo.ultimasCuentas.mockResolvedValue([]);
   modelo.plataforma.mockResolvedValue({ usuariosActivos: 40, usuariosInactivos: 2, profesionalesActivos: 6, establecimientos: { gimnasio: 3 } });
   modelo.personasPorFuncion.mockResolvedValue({ asistente: 12, comidas: 8, agua: 5, reservas: 6, favoritos: 4, planes: 2 });
+  // Revisión del PO del 02-12-2026: total acumulado de cuentas y gimnasios en los reportes.
+  modelo.cuentasAntesDe.mockResolvedValue(30);
+  modelo.gimnasios.mockResolvedValue({ activos: [], resenas: [] });
 });
 
 test('la medianoche de Chile cambia con el horario de verano', () => {
@@ -59,7 +62,7 @@ test('el dashboard compara los últimos 7 días con los 7 anteriores y agrupa po
   expect(d.cifras.cuentas).toEqual({ actual: 3, anterior: 1 });
   expect(d.cifras.reservas).toEqual({ actual: 1, anterior: 1 });
   expect(d.actividad).toHaveLength(14);
-  expect(d.actividad.at(-1)).toEqual({ fecha: '2026-11-11', cuentas: 1, reservas: 1, resenas: 0 });
+  expect(d.actividad.at(-1)).toEqual({ fecha: '2026-11-11', cuentas: 1, reservas: 1, resenas: 0, preguntas: 0 });
   expect(d.actividad.find((dia) => dia.fecha === '2026-11-10').cuentas).toBe(1);
   expect(d.ultimasCuentas).toEqual([{
     id: 3, nombre: 'Ana', fotoUrl: `/api/fotos/${cifrarCuenta(3)}/abcdef0123456789`, rol: 'usuario', activo: true, fechaRegistro: '2026-11-11T12:00:00.000Z',

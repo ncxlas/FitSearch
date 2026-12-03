@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Alerta from '../Alerta.jsx';
 import Icono from '../Icono.jsx';
 import { formatearNumero } from '../../services/formato.js';
-import { actualizarComida, eliminarComida, GRAMOS_MAX, GRAMOS_MIN, leerGramos, MOMENTOS } from '../../services/comidas.service.js';
+import { actualizarComida, eliminarComida, GRAMOS_MAX, GRAMOS_MIN, leerGramos, MOMENTOS, textoCantidad } from '../../services/comidas.service.js';
 
 const ICONO_MOMENTO = { desayuno: 'sol', media_manana: 'reloj', almuerzo: 'comida', merienda: 'gota', cena: 'luna' };
 const macros = ({ proteinasG, carbohidratosG, grasasG }) => (
@@ -55,7 +55,9 @@ function Registro({ registro, alCambiar }) {
           {registro.origen === 'plan' && <span className="registro-comida__origen"><Icono nombre="calendario" tamano={13} /> Del plan</span>}
         </p>
         <p className="registro-comida__detalle">
-          <span>{formatearNumero(registro.gramos)} g</span><span>{formatearNumero(registro.calorias ?? 0)} kcal</span>{macros(registro)}
+          {/* SC-49: si se anotó por unidad casera, se muestra así («1 plato · 200 g»). */}
+          <span>{registro.unidad ? `${textoCantidad(registro.cantidad, registro.unidad)} · ` : ''}{formatearNumero(registro.gramos)} g</span>
+          <span>{formatearNumero(registro.calorias ?? 0)} kcal</span>{macros(registro)}
         </p>
       </div>
       {editando ? (

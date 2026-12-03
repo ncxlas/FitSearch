@@ -2,6 +2,7 @@
 const { body, param, query } = require('express-validator');
 const { contenido: reglas, profesionales: reglasProfesionales } = require('../../../shared/reglas.json');
 const { unirEspacios } = require('../utils/regiones');
+const { camposGimnasio } = require('./gimnasio.validators');
 
 const CATALOGOS = ['especialidades', 'alimentos', 'establecimientos'];
 const { alimento: reglasAlimento, establecimiento: reglasEstablecimiento } = reglas;
@@ -49,11 +50,10 @@ const DATOS = {
       .withMessage(`Las proteínas, los carbohidratos y las grasas no pueden sumar más de ${reglasAlimento.macronutrienteMax} g por cada 100 g`),
   ],
   establecimientos: [
-    texto('nombre', reglasEstablecimiento.nombre, 'Escribe el nombre del establecimiento'),
-    body('categoria').isIn(reglasEstablecimiento.categorias.map(({ valor }) => valor)).withMessage('Elige si es un centro de salud o un gimnasio'),
+    texto('nombre', reglasEstablecimiento.nombre, 'Escribe el nombre del gimnasio'),
     // «San  Antonio» se guarda como «San Antonio», para que el filtro por comuna y por región la encuentre (15-11-2026).
-    texto('comuna', { max: reglasEstablecimiento.comuna.max }, 'Ingresa la comuna del establecimiento').customSanitizer(unirEspacios),
-    texto('direccion', { max: reglasEstablecimiento.direccion.max }, 'Ingresa la dirección del establecimiento'),
+    texto('comuna', { max: reglasEstablecimiento.comuna.max }, 'Ingresa la comuna del gimnasio').customSanitizer(unirEspacios),
+    texto('direccion', { max: reglasEstablecimiento.direccion.max }, 'Ingresa la dirección del gimnasio'),
     // Instagram (opcional): se acepta «@usuario», «usuario» o el enlace del perfil, y se guarda solo el usuario.
     body('instagram').optional({ values: 'falsy' }).isString().withMessage('Escribe el usuario de Instagram').bail()
       .customSanitizer((valor) => valor.trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/[/?#].*$/, ''))
@@ -63,6 +63,8 @@ const DATOS = {
       .isFloat({ min: latMin, max: latMax }).withMessage(`La latitud debe estar en Chile (entre ${conComa(latMin)} y ${conComa(latMax)})`).toFloat(),
     body('ubicacionLng').notEmpty().withMessage('Busca la ubicación o ingresa la longitud').bail()
       .isFloat({ min: lngMin, max: lngMax }).withMessage(`La longitud debe estar en Chile (entre ${conComa(lngMin)} y ${conComa(lngMax)})`).toFloat(),
+    // Ficha completa del gimnasio (SC-50): contacto, redes, horario, servicios y planes.
+    ...camposGimnasio,
   ],
 };
 
@@ -76,13 +78,19 @@ async function datos(req, res, siguiente) {
   }
 }
 
-// Búsqueda de la ubicación de un establecimiento con su comuna y su dirección (Nominatim, como la ficha del profesional).
+// Búsqueda de la ubicación de un gimnasio con su comuna y su dirección (Nominatim, como la ficha del profesional).
 const ubicacion = [
-  query('comuna').custom((valor) => typeof valor === 'string').withMessage('Ingresa la comuna del establecimiento').bail()
-    .trim().notEmpty().withMessage('Ingresa la comuna del establecimiento').bail()
+  query('comuna').custom((valor) => typeof valor === 'string').withMessage('Ingresa la comuna del gimnasio').bail()
+    .trim().notEmpty().withMessage('Ingresa la comuna del gimnasio').bail()
     .isLength({ max: reglasEstablecimiento.comuna.max }).withMessage(`La comuna admite hasta ${reglasEstablecimiento.comuna.max} caracteres`),
   query('direccion').default('').isString().withMessage('Indica una sola dirección').bail()
     .trim().isLength({ max: reglasEstablecimiento.direccion.max }).withMessage(`La dirección admite hasta ${reglasEstablecimiento.direccion.max} caracteres`),
 ];
 
-module.exports = { catalogo, id, listado, estado, datos, ubicacion };
+// Fotos de un gimnasio (SC-50): la que se quita y el nuevo orden (la primera queda de portada).
+const fotoId = param('fotoId').isInt({ min: 1 }).withMessage('La foto indicada no es válida').toInt();
+const ordenFotos = body('ids').isArray({ min: 1, max: reglas.establecimiento.fotos.max }).withMessage('Indica el orden de las fotos').bail()
+  .custom((ids) => ids.every((valor) => Number.isInteger(valor) && valor > 0) && new Set(ids).size === ids.length)
+  .withMessage('Indica el orden de las fotos');
+
+module.exports = { catalogo, id, listado, estado, datos, ubicacion, fotoId, ordenFotos };

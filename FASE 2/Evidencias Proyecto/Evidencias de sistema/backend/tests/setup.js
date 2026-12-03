@@ -22,3 +22,9 @@ jest.mock('../src/models/especialidad.model', () => {
     activaPorNombre: async (nombre) => catalogo.find((activa) => clave(activa) === clave(String(nombre ?? ''))) ?? null,
   };
 });
+// SC-49: los otros lugares de atención de los profesionales viven en MySQL. Las pruebas del buscador y de la ficha parten
+// sin lugares adicionales; lugarAtencion.service.test.js prueba el servicio real.
+jest.mock('../src/services/lugarAtencion.service', () => {
+  const real = jest.requireActual('../src/services/lugarAtencion.service');
+  return { ...real, lugaresDe: async () => new Map() };
+});

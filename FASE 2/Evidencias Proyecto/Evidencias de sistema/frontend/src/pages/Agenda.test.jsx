@@ -227,17 +227,20 @@ test('Mis citas separa las próximas de las pasadas y canceladas, y solo permite
   renderizarApp('/citas');
   await screen.findByRole('article');
   expect(nombres()).toEqual(['Juan Soto']);
+  // Revisión del PO del 28-11-2026: el historial muestra solo las fichas por profesional; las citas pasadas siguen en
+  // «Todas» y en la ficha de cada profesional.
   await userEvent.click(screen.getByRole('button', { name: 'Historial' }));
-  expect(nombres()).toEqual(['Marta Ríos', 'Marta Ríos']);
-  expect(screen.getByRole('link', { name: 'Calificar' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Cancelar cita' })).not.toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Tus fichas por profesional' })).toBeInTheDocument();
+  expect(screen.queryAllByRole('article')).toHaveLength(0);
   await userEvent.click(screen.getByRole('button', { name: 'Todas' }));
   expect(screen.getAllByRole('article')).toHaveLength(3);
+  expect(nombres().filter((n) => n === 'Marta Ríos')).toHaveLength(2);
+  expect(screen.getByRole('link', { name: 'Calificar' })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Próximas' }));
   await userEvent.click(screen.getByRole('button', { name: 'Cancelar cita' }));
   await userEvent.click(screen.getByRole('button', { name: 'Sí, cancelar la cita' }));
   expect(await screen.findByRole('heading', { name: 'No tienes próximas citas' })).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Historial' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Todas' }));
   expect(screen.getAllByRole('article')).toHaveLength(3);
 });
 
@@ -298,7 +301,7 @@ test.each(['pendiente', 'confirmada'])('una cita %s que comienza con «Mis citas
   act(() => { vi.advanceTimersByTime(60000); });
   expect(screen.queryByRole('heading', { name: 'Juan' })).not.toBeInTheDocument();
 
-  await userEvent.click(screen.getByRole('button', { name: 'Historial' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Todas' }));
   const pasada = screen.getByRole('heading', { name: 'Juan' }).closest('article');
   expect(within(pasada).getByText(estado === 'pendiente' ? 'No realizada' : 'Realizada')).toBeInTheDocument();
   expect(within(pasada).queryByRole('group', { name: '¿Cancelar esta cita?' })).not.toBeInTheDocument();

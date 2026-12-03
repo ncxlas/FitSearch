@@ -20,6 +20,11 @@ export function guardarSesion(sesion, recordar = false) {
   if (sesion) (recordar ? localStorage : sessionStorage).setItem(CLAVE_SESION, JSON.stringify(sesion));
 }
 
+// Si la sesión activa se guardó con «Recordarme» (SC-49: cada cuenta guardada recuerda lo mismo).
+export function sesionRecordada() {
+  try { return localStorage.getItem(CLAVE_SESION) !== null; } catch { return false; }
+}
+
 // Reemplaza la sesión guardada conservando dónde estaba: el backend emite un token nuevo cuando
 // la persona confirma su tipo de cuenta, porque el rol viaja dentro del token.
 export function actualizarSesionGuardada(sesion) {
@@ -39,11 +44,13 @@ export function registrarManejadorSesionExpirada(manejador) {
   alExpirarSesion = manejador;
 }
 
-export async function solicitar(ruta, { metodo = 'GET', cuerpo, conSesion = true, archivo, descargar = false } = {}) {
+// «token» (SC-49): usa la sesión de otra cuenta guardada (para comprobarla antes de cambiar a ella); un 401 con ese token
+// no cierra la sesión activa.
+export async function solicitar(ruta, { metodo = 'GET', cuerpo, conSesion = true, archivo, descargar = false, token: tokenPropio } = {}) {
   const cabeceras = { Accept: 'application/json' };
   if (cuerpo !== undefined) cabeceras['Content-Type'] = 'application/json';
   if (archivo) cabeceras['Content-Type'] = 'application/octet-stream';
-  const token = leerSesionGuardada()?.token;
+  const token = tokenPropio ?? leerSesionGuardada()?.token;
   if (conSesion && token) cabeceras.Authorization = `Bearer ${token}`;
 
   let respuesta;
@@ -62,7 +69,7 @@ export async function solicitar(ruta, { metodo = 'GET', cuerpo, conSesion = true
   const datos = await respuesta.json().catch(() => ({}));
 
   if (!respuesta.ok) {
-    if (respuesta.status === 401 && conSesion && token) alExpirarSesion();
+    if (respuesta.status === 401 && conSesion && token && !tokenPropio) alExpirarSesion();
     throw new ErrorApi(respuesta.status, datos.error || 'Ocurrió un error inesperado', datos.detalles);
   }
   avisarOperacion(ruta, metodo);

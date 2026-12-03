@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import Alerta from '../../components/Alerta.jsx';
 import Icono from '../../components/Icono.jsx';
-import { Cifra, ColumnasApiladas } from '../../components/graficos/Graficos.jsx';
+import { Cifra, ColumnasApiladas, Linea } from '../../components/graficos/Graficos.jsx';
 import { useSesion } from '../../context/SesionContext.jsx';
 import { formatearNumero, primerNombre } from '../../services/formato.js';
 import { useDatosAdmin } from './useDatosAdmin.js';
@@ -9,13 +9,13 @@ import './PanelesAdministrador.css';
 import Avatar from '../../components/Avatar.jsx';
 
 // Colores validados con el verificador de paletas (azul, naranjo y verde); el naranjo va con leyenda, ayuda y tabla.
+// Desde el 02-12-2026 son tokens (--serie-*) con su versión para el tema oscuro.
 const SERIES_ACTIVIDAD = [
-  { clave: 'cuentas', nombre: 'Cuentas nuevas', color: '#1565a0' },
-  { clave: 'reservas', nombre: 'Reservas', color: '#e07b2a' },
-  { clave: 'resenas', nombre: 'Reseñas', color: '#1f7a52' },
+  { clave: 'cuentas', nombre: 'Cuentas nuevas', color: 'var(--serie-azul)' },
+  { clave: 'reservas', nombre: 'Reservas', color: 'var(--serie-naranjo)' },
+  { clave: 'resenas', nombre: 'Reseñas', color: 'var(--serie-verde)' },
 ];
 const ROLES = { usuario: 'Usuario', profesional: 'Profesional', administrador: 'Administrador' };
-const CATEGORIAS = { gimnasio: 'Gimnasios', centro_salud: 'Centros de salud', clinica: 'Clínicas', consulta: 'Consultas' };
 const fechaLarga = new Intl.DateTimeFormat('es-CL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const diaCorto = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const comoFecha = (dia) => new Date(`${dia}T00:00:00Z`);
@@ -55,7 +55,7 @@ export default function DashboardAdministrador() {
           <section className="admin-panel admin-dashboard__cola" aria-labelledby="titulo-cola">
             <div className="admin-panel__cabecera">
               <h2 id="titulo-cola">Verificaciones por revisar</h2>
-              {datos.cola.total > 0 && <Link to="/admin/verificaciones" className="enlace-panel">Ver toda la cola <Icono nombre="flecha" tamano={16} /></Link>}
+              {datos.cola.total > 0 && <Link to="/admin/verificaciones" className="enlace-panel">Ver toda la cola</Link>}
             </div>
             {datos.cola.total === 0 ? (
               <div className="admin-vacio">
@@ -79,7 +79,6 @@ export default function DashboardAdministrador() {
                         </span>
                         <span className={`admin-espera${ficha.diasEsperando >= 3 ? ' admin-espera--atrasada' : ''}`}>{esperaDe(ficha.diasEsperando)}</span>
                         <span className="admin-cola__documentos">{ficha.documentos} {ficha.documentos === 1 ? 'documento' : 'documentos'}</span>
-                        <Icono nombre="flecha" tamano={18} className="admin-cola__ir" />
                       </Link>
                     </li>
                   ))}
@@ -90,10 +89,21 @@ export default function DashboardAdministrador() {
 
           <section className="admin-panel admin-dashboard__plataforma" aria-labelledby="titulo-plataforma">
             <h2 id="titulo-plataforma">Estado de la plataforma</h2>
+            {/* Revisión del PO del 02-12-2026: tres filas parejas de dos datos; la barra de verificados va bajo su cifra. */}
             <dl className="admin-estado">
               <div><dt>Usuarios activos</dt><dd className="cifra">{formatearNumero(datos.plataforma.usuariosActivos)}</dd></div>
-              <div><dt>Profesionales verificados</dt><dd className="cifra">{datos.plataforma.verificados} de {datos.plataforma.profesionales}</dd></div>
               <div><dt>Cuentas desactivadas</dt><dd className="cifra">{formatearNumero(datos.plataforma.usuariosInactivos)}</dd></div>
+              <div><dt>Profesionales activos</dt><dd className="cifra">{formatearNumero(datos.plataforma.profesionalesActivos ?? 0)}</dd></div>
+              <div>
+                <dt>Profesionales verificados</dt><dd className="cifra">{datos.plataforma.verificados} de {datos.plataforma.profesionales}</dd>
+                {datos.plataforma.profesionales > 0 && (
+                  <dd className="admin-medidor" role="img" aria-label={`${Math.round((datos.plataforma.verificados / datos.plataforma.profesionales) * 100)} % de los profesionales está verificado`}>
+                    <span style={{ width: `${(datos.plataforma.verificados / datos.plataforma.profesionales) * 100}%` }} />
+                  </dd>
+                )}
+              </div>
+              {/* Desde el 30-11-2026 (SC-50) el directorio es solo de gimnasios. */}
+              <div><dt>Gimnasios activos</dt><dd className="cifra">{formatearNumero(datos.plataforma.gimnasios ?? 0)}</dd></div>
               {/* SC-47: respuestas del asistente que las personas marcaron como útiles en los últimos 7 días. */}
               {datos.asistente && (
                 <div>
@@ -104,15 +114,7 @@ export default function DashboardAdministrador() {
                     : 'Aún nadie valoró respuestas esta semana'}</dd>
                 </div>
               )}
-              {Object.entries(datos.plataforma.establecimientos).map(([categoria, total]) => (
-                <div key={categoria}><dt>{CATEGORIAS[categoria] ?? capitalizar(categoria.replace('_', ' '))}</dt><dd className="cifra">{formatearNumero(total)}</dd></div>
-              ))}
             </dl>
-            {datos.plataforma.profesionales > 0 && (
-              <div className="admin-medidor" role="img" aria-label={`${Math.round((datos.plataforma.verificados / datos.plataforma.profesionales) * 100)} % de los profesionales está verificado`}>
-                <span style={{ width: `${(datos.plataforma.verificados / datos.plataforma.profesionales) * 100}%` }} />
-              </div>
-            )}
           </section>
 
           <dl className="cifras admin-dashboard__cifras" aria-label="Últimos 7 días">
@@ -129,7 +131,7 @@ export default function DashboardAdministrador() {
           <section className="admin-panel admin-dashboard__actividad" aria-labelledby="titulo-actividad">
             <div className="admin-panel__cabecera">
               <h2 id="titulo-actividad">Actividad de los últimos 14 días</h2>
-              <Link to="/admin/reportes" className="enlace-panel">Ver reportes <Icono nombre="flecha" tamano={16} /></Link>
+              <Link to="/admin/reportes" className="enlace-panel">Ver reportes</Link>
             </div>
             <ColumnasApiladas
               grupos={datos.actividad.map((dia) => ({ ...dia, clave: dia.fecha, actual: dia.fecha === datos.hoy }))} series={SERIES_ACTIVIDAD}
@@ -139,10 +141,26 @@ export default function DashboardAdministrador() {
             />
           </section>
 
+          {/* Revisión del PO del 02-12-2026: las preguntas a los asistentes, día a día, y el enlace a sus opiniones. */}
+          {'preguntas' in (datos.actividad[0] ?? {}) && (
+            <section className="admin-panel admin-dashboard__preguntas" aria-labelledby="titulo-preguntas">
+              <div className="admin-panel__cabecera">
+                <h2 id="titulo-preguntas">Preguntas a los asistentes</h2>
+                <Link to="/admin/reportes#opiniones-asistente" className="enlace-panel">Ver opiniones</Link>
+              </div>
+              <p className="admin-panel__nota">Últimos 14 días, en los asistentes del usuario, del profesional y del administrador.</p>
+              <Linea nombre="Preguntas" unidad={['pregunta', 'preguntas']} tituloTabla="Preguntas a los asistentes por día" encabezado="Día"
+                puntos={datos.actividad.map((dia) => ({
+                  clave: dia.fecha, etiqueta: diaCorto.format(comoFecha(dia.fecha)).replace('.', ''), titulo: capitalizar(fechaLarga.format(comoFecha(dia.fecha))),
+                  actual: dia.fecha === datos.hoy, valor: dia.preguntas,
+                }))} />
+            </section>
+          )}
+
           <section className="admin-panel admin-dashboard__cuentas" aria-labelledby="titulo-cuentas">
             <div className="admin-panel__cabecera">
               <h2 id="titulo-cuentas">Últimas cuentas</h2>
-              <Link to="/admin/usuarios" className="enlace-panel">Ver usuarios <Icono nombre="flecha" tamano={16} /></Link>
+              <Link to="/admin/usuarios" className="enlace-panel">Ver usuarios</Link>
             </div>
             {datos.ultimasCuentas.length === 0 ? <p className="texto-secundario">Todavía no hay cuentas registradas.</p> : (
               <ul className="admin-cuentas">

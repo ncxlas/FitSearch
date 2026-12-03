@@ -30,7 +30,8 @@ router.post('/plan/pesos', v.peso, validar, controlador.registrarPeso);
 router.delete('/plan/pesos/:id', v.idPeso, validar, controlador.eliminarPeso);
 router.get('/estadisticas', v.periodo, v.fechaConsulta, validar, controlador.estadisticas);
 router.get('/', v.fechaConsulta, validar, controlador.delDia);
-router.post('/', v.fecha, v.momento, v.alimentoId, v.gramos, validar, controlador.agregar);
+// SC-49: se puede anotar en gramos o en una unidad casera (plato, taza, cucharada…).
+router.post('/', v.fecha, v.momento, v.alimentoId, v.medidaComida, validar, controlador.agregar);
 router.patch('/:id', v.id, v.algunCambio, v.gramosOpcional, v.momentoOpcional, validar, controlador.actualizar);
 router.delete('/:id', v.id, validar, controlador.eliminar);
 module.exports = router;
