@@ -34,6 +34,9 @@ module.exports = {
   ia: {
     urlBase: (process.env.IA_URL_BASE || 'https://api.groq.com/openai/v1').replace(/\/$/, ''),
     modelo: process.env.IA_MODELO || 'openai/gpt-oss-120b',
+    // Revisión del PO del 01-12-2026: si el modelo principal llega a su límite por minuto, se responde con este otro (en
+    // Groq cada modelo tiene su propio límite). Vacío, no hay respaldo.
+    modeloRespaldo: process.env.IA_MODELO_RESPALDO ?? 'openai/gpt-oss-20b',
     apiKey: process.env.IA_API_KEY || '',
     mensajesPorDia: Number(process.env.IA_MENSAJES_POR_DIA) || 30,
   },

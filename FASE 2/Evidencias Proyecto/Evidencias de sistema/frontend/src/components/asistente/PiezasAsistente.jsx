@@ -1,3 +1,4 @@
+import reglas from '@shared/reglas.json';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Alerta from '../Alerta.jsx';
@@ -35,36 +36,82 @@ export function ResumenDia({ resumen }) {
           );
         })}
       </dl>
-      <Link to="/comidas" className="boton boton--secundario boton--compacto resumen-ia__boton">Ver mis comidas <Icono nombre="flecha" tamano={16} /></Link>
+      <Link to="/comidas" className="boton boton--secundario boton--compacto resumen-ia__boton">Ver mis comidas</Link>
     </div>
   );
 }
 
 // «¿Te sirvió?»: tocar de nuevo la opción elegida quita la valoración. El ícono elegido va relleno en el azul vivo.
-export function Valoracion({ valor = null, onValorar }) {
+// «¿Te sirvió?» (SC-47). Revisión del PO del 02-12-2026: si no sirvió, se puede contar por qué (un motivo y un comentario
+// opcional) para que el administrador revise las opiniones; se avisa que el equipo puede leer esa pregunta y respuesta,
+// sin el nombre de la persona. onGuardar recibe los cambios ({ valoracion }, { motivoValoracion, comentarioValoracion }).
+const { motivosValoracion: MOTIVOS, comentarioValoracion: LIMITE_COMENTARIO } = reglas.asistente;
+export function Valoracion({ valor = null, motivo = null, comentario = null, onGuardar }) {
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  async function valorar(nuevo) {
+  const [contando, setContando] = useState(false);
+  const [motivoElegido, setMotivoElegido] = useState(motivo);
+  const [texto, setTexto] = useState(comentario ?? '');
+  async function guardar(cambios, despues) {
     setOcupado(true);
     setError('');
     try {
-      await onValorar(valor === nuevo ? null : nuevo);
+      await onGuardar(cambios);
+      despues?.();
     } catch (e) {
       setError(e.message);
     } finally {
       setOcupado(false);
     }
   }
+  const valorar = (nuevo) => {
+    const queda = valor === nuevo ? null : nuevo;
+    guardar({ valoracion: queda }, () => setContando(queda === -1));
+  };
+  const enviarMotivo = (evento) => {
+    evento.preventDefault();
+    guardar({ motivoValoracion: motivoElegido, comentarioValoracion: texto.trim() || null }, () => setContando(false));
+  };
+  const etiquetaMotivo = MOTIVOS.find(({ valor: v }) => v === motivo)?.etiqueta;
   return (
     <div className="valoracion-ia">
-      <span className="valoracion-ia__pregunta">¿Te sirvió?</span>
-      {[[1, 'meGusta', 'Me sirvió'], [-1, 'noMeGusta', 'No me sirvió']].map(([clave, icono, texto]) => (
-        <button key={clave} type="button" className="valoracion-ia__boton" aria-pressed={valor === clave} disabled={ocupado}
-          aria-label={texto} title={texto} onClick={() => valorar(clave)}>
-          <Icono nombre={icono} tamano={18} relleno={valor === clave} activo={valor === clave} />
-        </button>
-      ))}
-      {valor !== null && <span className="valoracion-ia__gracias" aria-live="polite">¡Gracias por contarnos!</span>}
+      <div className="valoracion-ia__fila">
+        <span className="valoracion-ia__pregunta">¿Te sirvió?</span>
+        {[[1, 'meGusta', 'Me sirvió'], [-1, 'noMeGusta', 'No me sirvió']].map(([clave, icono, etiqueta]) => (
+          <button key={clave} type="button" className="valoracion-ia__boton" aria-pressed={valor === clave} disabled={ocupado}
+            aria-label={etiqueta} title={etiqueta} onClick={() => valorar(clave)}>
+            <Icono nombre={icono} tamano={18} relleno={valor === clave} activo={valor === clave} />
+          </button>
+        ))}
+        {valor === 1 && <span className="valoracion-ia__gracias" aria-live="polite">¡Gracias por contarnos!</span>}
+        {valor === -1 && !contando && (
+          <span className="valoracion-ia__gracias" aria-live="polite">
+            {etiquetaMotivo ? `Motivo: ${etiquetaMotivo}. ` : 'Gracias, lo revisaremos. '}
+            <button type="button" className="boton-texto" onClick={() => setContando(true)}>{etiquetaMotivo ? 'Cambiar' : 'Contar por qué'}</button>
+          </span>
+        )}
+      </div>
+      {valor === -1 && contando && (
+        <form className="valoracion-ia__motivo" onSubmit={enviarMotivo} aria-label="Por qué no te sirvió">
+          <p className="valoracion-ia__titulo">¿Qué faltó? <span>(opcional)</span></p>
+          <div className="valoracion-ia__motivos" role="group" aria-label="Motivo">
+            {MOTIVOS.map(({ valor: clave, etiqueta }) => (
+              <button key={clave} type="button" className="chip-filtro" aria-pressed={motivoElegido === clave}
+                onClick={() => setMotivoElegido(motivoElegido === clave ? null : clave)}>{etiqueta}</button>
+            ))}
+          </div>
+          <label className="campo">
+            <span className="solo-lector">Comentario</span>
+            <textarea className="campo__control campo__control--area" rows={2} maxLength={LIMITE_COMENTARIO.max} value={texto}
+              placeholder="Cuéntanos qué esperabas (opcional)" onChange={(e) => setTexto(e.target.value)} />
+          </label>
+          <p className="valoracion-ia__aviso">El equipo de FitSearch puede revisar esta pregunta y su respuesta, sin tu nombre ni tus datos personales, para mejorar el asistente.</p>
+          <div className="valoracion-ia__acciones">
+            <button type="submit" className="boton boton--principal boton--compacto" disabled={ocupado || (!motivoElegido && !texto.trim())}>Enviar</button>
+            <button type="button" className="boton-texto" onClick={() => setContando(false)}>Ahora no</button>
+          </div>
+        </form>
+      )}
       {error && <Alerta>{error}</Alerta>}
     </div>
   );

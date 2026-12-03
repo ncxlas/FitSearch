@@ -58,7 +58,7 @@ export default function Bienvenida({ usuario, onCerrar }) {
             <div><strong>{usuario.nombre}</strong><span>{usuario.correo}</span></div>
           </div>
           <button ref={continuar} type="button" className="boton boton--principal bienvenida__continuar" onClick={onCerrar}>
-            Continuar <Icono nombre="flecha" tamano={18} />
+            Continuar
           </button>
           <p className="bienvenida__nota">Tu espacio de bienestar está listo.</p>
         </div>

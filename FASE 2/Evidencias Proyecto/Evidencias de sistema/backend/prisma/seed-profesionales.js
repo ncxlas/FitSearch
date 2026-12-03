@@ -4,20 +4,21 @@ require('dotenv').config({ quiet: true });
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 
-// [especialidad, nombre, descripción, comuna, modalidad, latitud, longitud, establecimiento]
+// [especialidad, nombre, descripción, comuna, modalidad, latitud, longitud]. Desde el 30-11-2026 (SC-50) no crean
+// establecimientos: los de ejemplo eran centros de salud, que salieron de FitSearch.
 const PROFESIONALES = [
-  ['Nutrición', 'Ana Demo', 'Orientación nutricional.', 'Melipilla', 'presencial', -33.686, -71.215, 'Consulta de demostración 1'],
-  ['Kinesiología', 'Diego Demo', 'Rehabilitación y movimiento.', 'Melipilla', 'ambas', -33.689, -71.213, 'Consulta de demostración 2'],
-  ['Entrenamiento personal', 'Camila Demo', 'Actividad física personalizada.', 'Melipilla', 'ambas', -33.684, -71.21, null],
-  ['Entrenamiento personal', 'Matías Demo', 'Planes de fuerza y acondicionamiento.', 'Santiago', 'presencial', -33.4372, -70.6506, null],
-  ['Nutrición', 'Fernanda Demo', 'Nutrición deportiva y hábitos saludables.', 'Las Condes', 'online', -33.4089, -70.5672, null],
-  ['Kinesiología', 'Felipe Demo', 'Kinesiología deportiva y prevención de lesiones.', 'Providencia', 'presencial', -33.4314, -70.6093, 'Centro de demostración Providencia'],
-  ['Entrenamiento personal', 'Valentina Demo', 'Entrenamiento funcional para todas las edades.', 'Ñuñoa', 'ambas', -33.4569, -70.5976, null],
-  ['Psicología deportiva', 'Ignacio Demo', 'Motivación, ansiedad competitiva y adherencia al ejercicio.', 'Providencia', 'online', -33.4251, -70.6145, null],
-  ['Medicina deportiva', 'Josefa Demo', 'Evaluación médica para la actividad física.', 'Maipú', 'presencial', -33.5101, -70.7572, 'Clínica de demostración Maipú'],
-  ['Nutrición', 'Tomás Demo', 'Alimentación para bajar de peso de forma sostenible.', 'La Florida', 'ambas', -33.5227, -70.598, null],
-  ['Kinesiología', 'Catalina Demo', 'Rehabilitación de rodilla y columna.', 'Puente Alto', 'presencial', -33.6117, -70.5758, null],
-  ['Entrenamiento personal', 'Benjamín Demo', 'Entrenamiento al aire libre y running.', 'Talagante', 'presencial', -33.6639, -70.9272, null],
+  ['Nutrición', 'Ana Demo', 'Orientación nutricional.', 'Melipilla', 'presencial', -33.686, -71.215],
+  ['Kinesiología', 'Diego Demo', 'Rehabilitación y movimiento.', 'Melipilla', 'ambas', -33.689, -71.213],
+  ['Entrenamiento personal', 'Camila Demo', 'Actividad física personalizada.', 'Melipilla', 'ambas', -33.684, -71.21],
+  ['Entrenamiento personal', 'Matías Demo', 'Planes de fuerza y acondicionamiento.', 'Santiago', 'presencial', -33.4372, -70.6506],
+  ['Nutrición', 'Fernanda Demo', 'Nutrición deportiva y hábitos saludables.', 'Las Condes', 'online', -33.4089, -70.5672],
+  ['Kinesiología', 'Felipe Demo', 'Kinesiología deportiva y prevención de lesiones.', 'Providencia', 'presencial', -33.4314, -70.6093],
+  ['Entrenamiento personal', 'Valentina Demo', 'Entrenamiento funcional para todas las edades.', 'Ñuñoa', 'ambas', -33.4569, -70.5976],
+  ['Psicología deportiva', 'Ignacio Demo', 'Motivación, ansiedad competitiva y adherencia al ejercicio.', 'Providencia', 'online', -33.4251, -70.6145],
+  ['Medicina deportiva', 'Josefa Demo', 'Evaluación médica para la actividad física.', 'Maipú', 'presencial', -33.5101, -70.7572],
+  ['Nutrición', 'Tomás Demo', 'Alimentación para bajar de peso de forma sostenible.', 'La Florida', 'ambas', -33.5227, -70.598],
+  ['Kinesiología', 'Catalina Demo', 'Rehabilitación de rodilla y columna.', 'Puente Alto', 'presencial', -33.6117, -70.5758],
+  ['Entrenamiento personal', 'Benjamín Demo', 'Entrenamiento al aire libre y running.', 'Talagante', 'presencial', -33.6639, -70.9272],
 ];
 
 const RESENADORES = ['Valeria Demo', 'Martín Demo', 'Daniela Demo', 'Cristóbal Demo'];
@@ -46,7 +47,7 @@ async function main() {
   if (!rolProfesional || !rolUsuario) throw new Error('Ejecuta primero npm run db:seed para cargar los roles.');
 
   const idsProfesionales = [];
-  for (const [indice, [especialidad, nombre, descripcion, comuna, modalidad, ubicacionLat, ubicacionLng, establecimiento]] of PROFESIONALES.entries()) {
+  for (const [indice, [especialidad, nombre, descripcion, comuna, modalidad, ubicacionLat, ubicacionLng]] of PROFESIONALES.entries()) {
     // Los tres primeros conservan el correo de la versión anterior (HU-03) para no duplicarlos.
     const correo = indice < 3 ? `hu03-demo-${indice + 1}@example.test` : `hu22-demo-${indice - 2}@example.test`;
     const existente = await prisma.usuario.findUnique({ where: { correo }, include: { profesional: true } });
@@ -63,9 +64,6 @@ async function main() {
       nombre, correo, passwordHash: null, rolId: rolProfesional.id, rolConfirmado: true,
       profesional: { create: {
         especialidad, descripcion: `${descripcion} Perfil ficticio de demostración.`, comuna, modalidad, ubicacionLat, ubicacionLng,
-        ...(establecimiento ? { establecimiento: { create: {
-          nombre: establecimiento, categoria: 'centro_salud', comuna, direccion: `Ubicación de ejemplo en ${comuna}, Chile`, ubicacionLat, ubicacionLng,
-        } } } : {}),
       } },
     }, include: { profesional: true } });
     idsProfesionales.push(usuario.profesional.id);

@@ -98,3 +98,19 @@ describe('API /api/auth', () => {
     expect(respuesta.body.error).toBeDefined();
   });
 });
+
+// SC-49 (cambiar de cuenta sin cerrar sesión): el navegador comprueba una cuenta guardada con su propio token.
+describe('GET /api/auth/sesion', () => {
+  const jwtSesion = require('jsonwebtoken');
+  const usuarioModelSesion = require('../../src/models/usuario.model');
+  test('devuelve los datos vigentes de la cuenta del token; sin token o con la cuenta inactiva responde 401', async () => {
+    const tokenSesion = jwtSesion.sign({ rol: 'profesional', versionSesion: 0 }, process.env.JWT_SECRET, { subject: '7', expiresIn: '1h' });
+    usuarioModelSesion.buscarPorIdConPerfil.mockResolvedValue({ id: 7, nombre: 'Matías Rojas', correo: 'matias@correo.cl', activo: true, rolConfirmado: true, rol: { nombre: 'profesional' } });
+    const ok = await request(app).get('/api/auth/sesion').set('Authorization', `Bearer ${tokenSesion}`);
+    expect(ok.status).toBe(200);
+    expect(ok.body).toEqual({ usuario: { id: 7, nombre: 'Matías Rojas', correo: 'matias@correo.cl', rol: 'profesional', rolConfirmado: true } });
+    expect((await request(app).get('/api/auth/sesion')).status).toBe(401);
+    usuarioModelSesion.buscarPorIdConPerfil.mockResolvedValue({ id: 7, activo: false, rol: { nombre: 'profesional' } });
+    expect((await request(app).get('/api/auth/sesion').set('Authorization', `Bearer ${tokenSesion}`)).status).toBe(401);
+  });
+});

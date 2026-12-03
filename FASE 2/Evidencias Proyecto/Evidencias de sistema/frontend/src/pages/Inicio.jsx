@@ -1,15 +1,16 @@
 import useAnimacionesScroll from '../services/useAnimacionesScroll.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import reglas from '@shared/reglas.json';
 import Alerta from '../components/Alerta.jsx';
 import BuscadorGeneral from '../components/BuscadorGeneral.jsx';
+import AccesosCitas from '../components/reservas/AccesosCitas.jsx';
 import EstadoVacio from '../components/EstadoVacio.jsx';
 import Icono from '../components/Icono.jsx';
 import AguaHoy from '../components/inicio/AguaHoy.jsx';
+import DocumentosRecientes from '../components/documentos/DocumentosRecientes.jsx';
 import Especialidades from '../components/inicio/Especialidades.jsx';
 import fotoInicio from '../assets/inicio/bienestar-inicio.webp';
-import { ACCESOS_RAPIDOS, SECCIONES } from '../components/diseno/secciones.js';
+import { SECCIONES } from '../components/diseno/secciones.js';
 import TarjetaProfesional from '../components/profesionales/TarjetaProfesional.jsx';
 import { useSesion } from '../context/SesionContext.jsx';
 import { obtenerDia } from '../services/comidas.service.js';
@@ -27,8 +28,6 @@ const nombreVisible = (nombre) => {
   const primero = primerNombre(nombre);
   return primero.charAt(0).toLocaleUpperCase('es-CL') + primero.slice(1);
 };
-const OBJETIVOS = Object.fromEntries(reglas.perfil.objetivoPrincipal.map(({ valor, etiqueta }) => [valor, etiqueta]));
-const Proximamente = () => <span className="etiqueta-proximamente">Próximamente</span>;
 const MACRONUTRIENTES = [
   { clave: 'proteinasG', nombre: 'Proteínas', tono: 'proteinas' },
   { clave: 'carbohidratosG', nombre: 'Carbohidratos', tono: 'carbohidratos' },
@@ -54,26 +53,6 @@ function MacrosHoy({ consumo, metas }) {
       })}
     </dl>
   </div>;
-}
-
-function TarjetaObjetivo({ objetivo }) {
-  return (
-    <section className="panel-tarjeta" aria-labelledby="titulo-objetivo">
-      <h2 id="titulo-objetivo" className="panel-tarjeta__titulo"><span className="panel-tarjeta__icono"><Icono nombre="diana" tamano={20} /></span> Tu objetivo actual</h2>
-      {objetivo ? (
-        <>
-          <p className="objetivo__nombre">{OBJETIVOS[objetivo] || objetivo}</p>
-          <p className="objetivo__nota">Sigue tus calorías y macronutrientes de cada día en <Link to="/comidas">Comidas</Link>.</p>
-          <Link to="/perfil" className="enlace-panel">Ver detalle de objetivos <Icono nombre="flecha" tamano={16} /></Link>
-        </>
-      ) : (
-        <EstadoVacio compacto icono="diana" titulo="Aún no defines tu objetivo"
-          accion={<Link to="/perfil" className="boton boton--secundario boton--compacto">Definir mi objetivo</Link>}>
-          Cuéntanos qué quieres lograr para orientarte mejor.
-        </EstadoVacio>
-      )}
-    </section>
-  );
 }
 
 // consumidas: calorías registradas hoy en Comidas (FS-HU-10), o null si aún no se cargan o no se pudieron cargar.
@@ -108,9 +87,10 @@ function TarjetaProgreso({ kcal, consumidas, consumo, metas, error, onReintentar
   );
 }
 
+// SC-49 (feedback de usuaria): bajo las próximas citas, un recuadro con los últimos documentos para encontrarlos rápido.
 function TarjetaCitas() {
   return (
-    <div className="panel-tarjeta inicio__citas"><MisCitas compacto /></div>
+    <div className="panel-tarjeta inicio__citas"><MisCitas compacto /><DocumentosRecientes /></div>
   );
 }
 
@@ -146,7 +126,8 @@ export default function Inicio() {
     let activo = true;
     // La distancia solo aparece si la persona ya autorizó su ubicación; el Inicio no la pide.
     ubicacionSiHayPermiso()
-      .then((coords) => buscarProfesionales({ orden: 'destacados', limite: 4 }, coords))
+      // Ocho para el carrusel (SC-49, 28-11-2026): avanza solo y se recorren con las flechas o el dedo.
+      .then((coords) => buscarProfesionales({ orden: 'destacados', limite: 8 }, coords))
       .then((respuesta) => activo && setDestacados({ intento, ...respuesta }))
       .catch((error) => activo && setDestacados({ intento, error: error.message }));
     return () => { activo = false; };
@@ -185,6 +166,8 @@ export default function Inicio() {
           </h1>
           <p>Encuentra profesionales de la salud y el deporte, y da el siguiente paso hacia tu bienestar.</p>
           <BuscadorGeneral />
+          {/* SC-49: consultar, confirmar y anular una hora, a un toque desde el Inicio. */}
+          <AccesosCitas variante="inicio" />
         </div>
       </section>
 
@@ -196,43 +179,21 @@ export default function Inicio() {
             <button type="button" className="boton boton--secundario boton--compacto" onClick={() => setIntento(intento + 1)}>Reintentar</button>
           </div>
         ) : (
-          <>
-            <TarjetaProgreso kcal={hoy?.meta ?? perfil.datos.requerimientoCaloricoKcal} consumidas={hoy?.calorias ?? null} consumo={hoy?.consumo} metas={hoy?.objetivo} error={hoy?.error} onReintentar={() => setIntento((n) => n + 1)} />
-            <TarjetaObjetivo objetivo={perfil.datos.objetivos.objetivoPrincipal} />
-          </>
+          // «Tu objetivo actual» se quitó en la revisión del 28-11-2026: no aportaba información; el objetivo sigue en Mi perfil.
+          <TarjetaProgreso kcal={hoy?.meta ?? perfil.datos.requerimientoCaloricoKcal} consumidas={hoy?.calorias ?? null} consumo={hoy?.consumo} metas={hoy?.objetivo} error={hoy?.error} onReintentar={() => setIntento((n) => n + 1)} />
         )}
       </div>
 
-      <section data-revelar className="inicio__accesos" aria-labelledby="titulo-accesos">
-        <h2 id="titulo-accesos">Tus accesos rápidos</h2>
-        <Carrusel como="ul" className="accesos-rapidos" nombre="accesos rápidos">
-          {ACCESOS_RAPIDOS.map((clave) => {
-            const { ruta, nombre, icono, proximamente } = SECCIONES[clave];
-            return (
-              <li key={clave}>
-                <Link to={ruta} className={`acceso-rapido acceso-rapido--${clave}${proximamente ? ' acceso-rapido--proximamente' : ''}`}>
-                  <span className="acceso-rapido__icono"><Icono nombre={icono} tamano={26} /></span>
-                  <span className="acceso-rapido__nombre">{nombre}</span>
-                  {proximamente ? <Proximamente /> : <Icono nombre="flecha" tamano={16} className="acceso-rapido__flecha" />}
-                </Link>
-              </li>
-            );
-          })}
-        </Carrusel>
-      </section>
-
       <section className="inicio__especialidades" aria-labelledby="titulo-especialidades-inicio">
-        <div className="inicio__titulo-seccion"><h2 id="titulo-especialidades-inicio">Encuentra a tu profesional</h2><Link to="/profesionales" className="enlace-panel">Todas las especialidades <Icono nombre="flecha" tamano={16} /></Link></div>
+        <div className="inicio__titulo-seccion"><h2 id="titulo-especialidades-inicio">Encuentra a tu profesional</h2><Link to="/profesionales" className="enlace-panel">Todas las especialidades</Link></div>
         <p className="inicio__bajada">Explora las principales áreas y elige el apoyo para ti.</p>
-        <Especialidades variante="inicio" />
+        <Especialidades />
       </section>
-
-
 
       <section data-revelar className="inicio__destacados" aria-labelledby="titulo-destacados">
         <div className="inicio__titulo-seccion">
           <h2 id="titulo-destacados">Profesionales destacados</h2>
-          <Link to="/profesionales" className="enlace-panel">Ver todos <Icono nombre="flecha" tamano={16} /></Link>
+          <Link to="/profesionales" className="enlace-panel">Ver todos</Link>
         </div>
         {cargandoDestacados ? <p className="texto-secundario" role="status">Cargando profesionales…</p> : destacados.error ? (
           <div className="panel-tarjeta">
@@ -240,7 +201,7 @@ export default function Inicio() {
             <button type="button" className="boton boton--secundario boton--compacto" onClick={() => setIntento(intento + 1)}>Reintentar</button>
           </div>
         ) : destacados.profesionales.length ? (
-          <Carrusel className="inicio__lista-destacados" nombre="profesionales destacados">
+          <Carrusel className="inicio__lista-destacados" nombre="profesionales destacados" siempre automatico={5000}>
             {destacados.profesionales.map((profesional) => (
               <TarjetaProfesional key={profesional.id} profesional={profesional} variante="destacado" desde="/profesionales" />
             ))}
@@ -259,7 +220,7 @@ export default function Inicio() {
           <h2 id="titulo-banner">Tu asistente IA, para seguir avanzando.</h2>
           <p>Conversa sobre tus objetivos, revisa tu historial y retoma tus consultas cuando lo necesites.</p>
         </div>
-        <Link to={SECCIONES.asistente.ruta} className="boton boton--principal boton--compacto">Abrir asistente <Icono nombre="flecha" tamano={18} /></Link>
+        <Link to={SECCIONES.asistente.ruta} className="boton boton--principal boton--compacto">Abrir asistente</Link>
       </section>
     </div>
   );

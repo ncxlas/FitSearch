@@ -91,3 +91,34 @@ test('si otra sesión cambió la cuenta, no sobrescribe el correo desde datos ob
   expect((await api('put').send({ nombre: 'Otro nombre' })).status).toBe(409);
   expect(prisma.usuario.update).not.toHaveBeenCalled();
 });
+
+// SC-49 (feedback de usuaria): RUT en la información personal del usuario, único entre cuentas de usuario.
+describe('RUT de la cuenta de usuario', () => {
+  test('se guarda sin puntos y con guion, y se devuelve en la cuenta', async () => {
+    const r = await api('put').send({ rut: '12.345.678-5' });
+    expect(r.status).toBe(200);
+    expect(prisma.usuario.update.mock.calls[0][0].data.datosCuenta.upsert.create).toEqual({ rut: '12345678-5' });
+    expect(r.body.cuenta.rut).toBe('12345678-5');
+  });
+
+  test('rechaza un RUT con dígito verificador incorrecto', async () => {
+    const r = await api('put').send({ rut: '12.345.678-4' });
+    expect(r.status).toBe(400);
+    expect(r.body.detalles.rut).toMatch(/RUT válido/);
+    expect(prisma.usuario.update).not.toHaveBeenCalled();
+  });
+
+  test('un RUT ya usado por otra cuenta de usuario responde 409', async () => {
+    prisma.usuario.update.mockRejectedValue(Object.assign(new Error('único'), { code: 'P2002', meta: { target: 'datos_cuenta_rut_key' } }));
+    const r = await api('put').send({ rut: '12345678-5' });
+    expect(r.status).toBe(409);
+    expect(r.body.detalles).toEqual({ rut: 'Ese RUT ya está registrado en otra cuenta de usuario' });
+  });
+
+  test('la cuenta profesional no lo cambia aquí (lo indica en su verificación)', async () => {
+    usuario = { ...usuario, rol: { nombre: 'profesional' } };
+    const r = await api('put').send({ rut: '12345678-5' });
+    expect(r.status).toBe(400);
+    expect(r.body.detalles.rut).toBe('Indícalo en la verificación de tu perfil');
+  });
+});

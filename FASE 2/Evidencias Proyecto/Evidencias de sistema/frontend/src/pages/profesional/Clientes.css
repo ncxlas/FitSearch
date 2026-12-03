@@ -58,3 +58,6 @@
   .cliente { grid-template-columns: auto 1fr auto; }
   .cliente__accion { grid-column: auto; justify-self: end; }
 }
+
+/* Documentación con el cliente (SC-49, revisión del 28-11-2026). */
+.historial__documentacion { padding: 1.1rem; border: 1px solid var(--color-borde); border-radius: 18px; background: var(--color-superficie); }

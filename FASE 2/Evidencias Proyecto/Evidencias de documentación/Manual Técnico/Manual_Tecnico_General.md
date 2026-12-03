@@ -1,8 +1,15 @@
 # Manual Técnico General — FitSearch
 
-Versión 1.2 · corte 24-11-2026 · Duoc UC, sección 003D.
+Versión 1.3 · corte 03-12-2026 · Duoc UC, sección 003D.
 
-Documento de instalación local, arquitectura, configuración, operación y pruebas. Complementa [Manual_Tecnico_Despliegue_Docker.docx](Manual_Tecnico_Despliegue_Docker.docx), versión 1.1, que describe los contenedores. El modelo de datos y las decisiones de arquitectura se mantienen en el DAS 1.41. Estado: preparado para revisión del equipo y del PO; no acredita por sí mismo el cierre del sprint. La versión 1.2 suma las mejoras del 24-11-2026 (SC-41 a SC-46, sección 12).
+## Cambios de operación al cierre
+
+- **Datos.** El esquema vigente tiene 38 modelos Prisma y 50 migraciones. Incluye documentación privada, lugares de atención, fotos y reseñas de gimnasios y datos de planes y opinión del asistente.
+- **Mapas.** `GET /api/profesionales/mapa` y `GET /api/establecimientos/mapa` consultan hasta 500 resultados con los filtros de la búsqueda. `GET /api/rutas` consulta OSRM. La lista se pagina por separado y conserva resaltada la ficha elegida.
+- **IA.** Configurar el proveedor y `IA_MODELO_RESPALDO` en el servidor. El usuario puede guardar planes, el profesional puede consultar su agenda y el administrador tiene acceso a indicadores agregados. Los endpoints verifican el rol y el acceso a los datos.
+- **Calidad.** 976 pruebas backend, 731 frontend y 15 scripts contra MySQL real. El [registro de cierre](../Plan%20de%20Pruebas/Cierre_Tecnico_FitSearch_2026-12-03.md) reúne los recorridos E2E y las capturas.
+
+Documento de instalación local, arquitectura, configuración, operación y pruebas. Complementa [Manual_Tecnico_Despliegue_Docker.docx](Manual_Tecnico_Despliegue_Docker.docx), versión 1.1, que describe los contenedores. El modelo de datos y las decisiones de arquitectura se mantienen en el DAS 1.44. La sección 12 conserva el registro de las mejoras del 24-11-2026.
 
 ## 1. Arquitectura y límites
 

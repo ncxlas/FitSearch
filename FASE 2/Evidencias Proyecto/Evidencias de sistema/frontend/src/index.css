@@ -19,6 +19,15 @@
   --color-fondo: #f3f6f9;
   --color-superficie: #ffffff;
   --color-superficie-suave: #f7fafc;
+  /* Series de los gráficos (02-12-2026), validadas con el verificador de paletas: cada entidad conserva su color. */
+  --serie-azul: #1565a0;
+  --serie-naranjo: #e07b2a;
+  --serie-verde: #1f7a52;
+  --serie-rosa: #b54a5a;
+  --serie-violeta: #6b4fd8;
+  --serie-unica: var(--serie-azul);
+  --guia-grafico: #e6edf3;
+  --base-grafico: #c9d6e1;
   --color-error: #b3261e;
   --color-error-fondo: #fdecea;
   --color-exito: #1b6b46;
@@ -45,6 +54,11 @@
   background: var(--color-fondo);
   line-height: 1.5;
 }
+/* Tamaño de la letra elegido en Configuración › Apariencia (30-11-2026, tamanoLetra.js). Como casi todo está en rem,
+   cambiar la base agranda o achica parejo los textos y sus espacios. «Normal» deja la base de arriba. */
+:root[data-letra='pequena'] { font-size: calc(106.25% * 0.9); }
+:root[data-letra='grande'] { font-size: calc(106.25% * 1.15); }
+:root[data-letra='muy-grande'] { font-size: calc(106.25% * 1.3); }
 
 *, *::before, *::after { box-sizing: border-box; }
 /* Sin el destello gris que Android e iOS ponen sobre lo que se toca: cada control ya tiene su propia respuesta. */
@@ -73,7 +87,7 @@ time, data, .cifra { font-variant-numeric: tabular-nums; }
   transition: transform 160ms var(--curva-salida), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 :is(.boton, .boton-social, .boton-icono, .campo__ojo, .chip, .selector-rol__opcion, .tarjeta-objetivo, .selector-estrellas__opcion,
-  .acceso-rapido, .acceso-prof, .elegir__boton, .tarjeta-recomendacion__boton, .menu-usuario__boton, .buscador-hero button,
+  .acceso-prof, .elegir__boton, .tarjeta-recomendacion__boton, .menu-usuario__boton, .buscador-hero button,
   .admin button, .admin__boton, .certificaciones button, .acceso-especialidad, .tarjeta-profesional__ver-mapa):active:not(:disabled) {
   transform: scale(var(--escala-presion));
 }
@@ -185,6 +199,40 @@ a { color: var(--color-primario); }
 .campo--error .campo__control { border-color: var(--color-error); }
 .campo__mensaje { color: var(--color-error); font-size: 0.85rem; margin: 0.3rem 0 0; }
 .campo__ayuda { color: var(--color-texto-secundario); font-size: 0.8rem; margin: 0.3rem 0 0; }
+
+/* ---------- Control segmentado ----------
+   Filtro de reseñas del perfil público, duración de los bloques en la agenda y período de los reportes.
+   Va aquí y no en la hoja de la agenda porque esa hoja solo se carga con su pantalla. */
+.segmentos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 12px;
+  background: var(--color-fondo);
+}
+.segmentos__opcion {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+.segmentos__opcion[aria-pressed='true'] { color: var(--color-primario-oscuro); background: var(--color-superficie); box-shadow: 0 1px 3px rgb(6 38 63 / 12%); }
+.segmentos__opcion:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 1px; }
+@media (hover: hover) and (pointer: fine) {
+  .segmentos__opcion:not([aria-pressed='true']):hover { color: var(--color-texto); background: var(--color-superficie-suave); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .segmentos__opcion { transition: none; }
+}
 
 /* ---------- Botones ---------- */
 .boton {
@@ -320,6 +368,8 @@ select.campo__control { cursor: pointer; }
 .indicador-pasos__paso--actual .indicador-pasos__nombre { color: var(--color-primario); font-weight: 600; }
 
 .grupo-opciones { border: 0; padding: 0; margin: 0 0 1.25rem; }
+/* «Otra» condición médica (SC-49): el campo aparece justo debajo de las casillas. */
+.paso-salud__otra { max-width: 34rem; margin: -0.5rem 0 1.25rem; }
 .grupo-opciones legend { padding: 0; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.95rem; }
 .grupo-opciones__lista { display: grid; grid-template-columns: 1fr; gap: 0.35rem 1rem; }
 .casilla--opcion { color: var(--color-texto); padding: 0.3rem 0; font-size: 0.92rem; }
@@ -424,3 +474,26 @@ select.campo__control { cursor: pointer; }
   .indicador-pasos__paso:not(:last-child)::after { transition: none; }
   .etiqueta-flotante { transition: opacity 140ms ease; }
 }
+
+/* Color de cada lugar de atención del profesional (SC-49): el principal es el 0 y los demás siguen en el orden en que
+   los agregó (máximo 4 más, reglas.lugares.max). Lo usan el calendario, el formulario para publicar horarios y, desde la
+   revisión del PO del 01-12-2026, las reservas recibidas, para distinguir cada dirección de un vistazo. */
+[data-lugar="0"] { --color-lugar: #1a73e8; }
+[data-lugar="1"] { --color-lugar: #0f9d7a; }
+[data-lugar="2"] { --color-lugar: #8e4ec6; }
+[data-lugar="3"] { --color-lugar: #e07b00; }
+[data-lugar="4"] { --color-lugar: #d6336c; }
+.lugar__muestra { display: inline-block; flex: none; width: 0.75rem; height: 0.75rem; border-radius: 3px; background: var(--color-lugar); }
+
+/* Etiqueta seleccionable (.chip): filtros aplicados y especialidades del buscador, duración al publicar horarios y tipos
+   de documento. Estaba en la hoja de Profesionales, que solo se carga con esa pantalla: en otras se veía como un botón
+   del navegador (revisión del PO del 01-12-2026). Elegida (aria-pressed), en el color de los botones. */
+.chip {
+  display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.25rem; padding: 0.3rem 0.75rem; border: 1px solid light-dark(#bfd6e5, var(--color-borde));
+  border-radius: 999px; font: inherit; font-size: 0.82rem; font-weight: 500; color: var(--color-primario); background: var(--color-info-fondo); cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover { border-color: var(--color-primario); }
+}
+.chip[aria-pressed='true'] { color: #fff; background: var(--color-boton, var(--color-primario)); border-color: var(--color-primario); }
+.chip:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 2px; }

@@ -6,7 +6,10 @@ import { CHILE } from './ubicacionMapa.js';
 // Mapa del lugar de atención en la ficha pública del profesional (15-11-2026): el mismo mapa de FitSearch (MapLibre con
 // OpenFreeMap), con un solo marcador fijo. Solo pide gestos cooperativos (Ctrl + rueda, dos dedos) para no atrapar el
 // desplazamiento de la página. Si no carga, se ofrece reintentar; la dirección escrita sigue visible al lado.
-export default function MapaLugar({ lat, lng, nombre }) {
+// SC-49 (revisión del 28-11-2026): con "puntos" (varios lugares de atención) dibuja un marcador por lugar y los encuadra.
+export default function MapaLugar({ lat, lng, nombre, puntos }) {
+  const lista = puntos?.length ? puntos : [{ lat, lng }];
+  const claveLista = lista.map((p) => `${p.lat},${p.lng}`).join('|');
   const contenedor = useRef(null);
   const mapa = useRef(null);
   const [estado, setEstado] = useState('cargando');
@@ -22,7 +25,7 @@ export default function MapaLugar({ lat, lng, nombre }) {
           mapa.current = new maplibregl.Map({
             container: contenedor.current,
             style: ESTILO_MAPA,
-            center: [lng, lat],
+            center: [lista[0].lng, lista[0].lat],
             zoom: 15,
             maxBounds: CHILE,
             renderWorldCopies: false,
@@ -33,11 +36,18 @@ export default function MapaLugar({ lat, lng, nombre }) {
           mapa.current.addControl(new maplibregl.NavigationControl({ showCompass: false }));
           const carga = cargaDelEstilo(mapa.current);
           plegarAtribucion(mapa.current, contenedor);
-          const alfiler = document.createElement('span');
-          alfiler.className = 'mapa-lugar__marcador';
-          alfiler.setAttribute('aria-hidden', 'true');
-          alfiler.innerHTML = ALFILER;
-          new maplibregl.Marker({ element: alfiler, anchor: 'bottom' }).setLngLat([lng, lat]).addTo(mapa.current);
+          for (const punto of lista) {
+            const alfiler = document.createElement('span');
+            alfiler.className = 'mapa-lugar__marcador';
+            alfiler.setAttribute('aria-hidden', 'true');
+            alfiler.innerHTML = ALFILER;
+            new maplibregl.Marker({ element: alfiler, anchor: 'bottom' }).setLngLat([punto.lng, punto.lat]).addTo(mapa.current);
+          }
+          if (lista.length > 1) {
+            const lats = lista.map((p) => p.lat);
+            const lngs = lista.map((p) => p.lng);
+            mapa.current.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: 48, maxZoom: 14, duration: 0 });
+          }
           await esperarEstilo(carga);
         }
         if (vigente) setEstado('listo');
@@ -50,7 +60,9 @@ export default function MapaLugar({ lat, lng, nombre }) {
       }
     })();
     return () => { vigente = false; };
-  }, [intento, lat, lng, nombre]);
+    // "lista" cambia junto con "claveLista".
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intento, claveLista, nombre]);
 
   useEffect(() => () => {
     mapa.current?.remove();

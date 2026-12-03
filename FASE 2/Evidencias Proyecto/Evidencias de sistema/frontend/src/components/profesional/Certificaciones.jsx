@@ -323,7 +323,6 @@ export default function Certificaciones({ onGuardado } = {}) {
                 </p>
                 <button className="certificaciones__enviar" disabled={guardando}>
                   Enviar solicitud a revisión
-                  <Icono nombre="flecha" tamano={18} />
                 </button>
               </div>
             </form>

@@ -10,15 +10,19 @@ export const GRUPOS_RESERVAS = [
 export const ESTADOS_RESERVAS = {
   todas: ['pendiente', 'confirmada', 'realizada', 'noRealizada', 'cancelada'],
   pendientes: ['pendiente'], proximas: ['pendiente', 'confirmada'], historial: ['realizada', 'noRealizada', 'cancelada'],
+  confirmar: ['confirmada'],
 };
 export const PERIODOS_RESERVAS = [['todas', 'Cualquiera'], ['hoy', 'Hoy'], ['semana', 'Esta semana'], ['mes', 'Este mes'], ['mesPasado', 'Mes pasado'], ['rango', 'Elegir fechas']];
 export const momentoReserva = (r) => `${r.horario.fecha}T${r.horario.horaInicio}`;
 export const esProxima = (r, ahora) => r.estado !== 'cancelada' && momentoReserva(r) > ahora;
 const normalizar = (texto) => texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 export const fechaValida = (texto) => /^\d{4}-\d{2}-\d{2}$/.test(texto ?? '') && !Number.isNaN(Date.parse(`${texto}T12:00:00Z`)) && new Date(`${texto}T12:00:00Z`).toISOString().slice(0, 10) === texto;
+// SC-49: una cita confirmada y futura espera que la persona confirme su asistencia.
+export const esperaAsistencia = (r, ahora) => esProxima(r, ahora) && r.estado === 'confirmada' && !r.asistenciaConfirmada;
 export function grupoDeReserva(r, grupo, ahora) {
   if (grupo === 'todas') return true;
   if (grupo === 'historial') return !esProxima(r, ahora);
+  if (grupo === 'confirmar') return esperaAsistencia(r, ahora);
   return esProxima(r, ahora) && (grupo !== 'pendientes' || r.estado === 'pendiente');
 }
 export function rangoReservas({ periodo, desde, hasta }, hoy) {

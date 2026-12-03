@@ -4,8 +4,8 @@ const prisma = require('./prisma');
 
 const CONVERSACION = { id: true, titulo: true, fijada: true, fechaInicio: true, fechaActualizacion: true };
 const MENSAJE = {
-  id: true, remitente: true, contenido: true, especialidad: true, comidasAgregadas: true, modalidad: true, criterio: true, resumenDia: true,
-  valoracion: true, fecha: true,
+  id: true, remitente: true, contenido: true, especialidad: true, comidasAgregadas: true, modalidad: true, criterio: true, resumenDia: true, gimnasios: true,
+  destino: true, graficos: true, sugerencias: true, planPropuesto: true, planGuardadoEn: true, motivoValoracion: true, comentarioValoracion: true, valoracion: true, fecha: true,
 };
 
 // Historial con el último mensaje de cada conversación (para la vista previa): primero las fijadas, luego las recientes.
@@ -108,6 +108,10 @@ const mensajeDelAsistente = (id, usuarioId) => prisma.mensaje.findFirst({
   where: { id, remitente: 'asistente', conversacion: { usuarioId } }, select: MENSAJE,
 });
 const actualizarMensaje = (id, datos) => prisma.mensaje.update({ where: { id }, data: datos, select: MENSAJE });
+// Pedido del 03-12-2026: reserva el guardado del plan que propuso una respuesta, de forma atómica (una sola vez; devuelve
+// { count: 0 } si ya estaba guardado), y la deshace si crear el plan falló.
+const reservarGuardadoPlan = (id, ahora = new Date()) => prisma.mensaje.updateMany({ where: { id, planGuardadoEn: null }, data: { planGuardadoEn: ahora } });
+const liberarGuardadoPlan = (id) => prisma.mensaje.update({ where: { id }, data: { planGuardadoEn: null }, select: { id: true } });
 
 // Permiso para usar el perfil en el asistente (SC-47) y los datos que se usan con él: nunca el nombre, el correo ni el
 // teléfono. La información de salud solo se lee si el permiso la incluye.
@@ -122,13 +126,13 @@ const datosDelPerfil = (usuarioId, conSalud) => prisma.usuario.findUnique({
   where: { id: usuarioId },
   select: {
     perfil: { select: { pesoKg: true, alturaCm: true, edad: true, sexo: true, actividadFisica: true, objetivoPrincipal: true, comidasDia: true, horasSueno: true } },
-    ...(conSalud && { informacionSalud: { select: { condicionesMedicas: true, tomaMedicamentos: true, medicamentos: true, alergias: true } } }),
+    ...(conSalud && { informacionSalud: { select: { condicionesMedicas: true, condicionOtra: true, tomaMedicamentos: true, medicamentos: true, alergias: true } } }),
   },
 });
 const eliminar = (id, usuarioId) => prisma.conversacion.deleteMany({ where: { id, usuarioId } });
 
 module.exports = {
   listarConversaciones, obtenerConversacion, ultimosMensajes, usoDelDia, reservarUso, liberarUso, contarFijadas,
-  enTransaccion, crearConversacion, agregarMensajes, fijar, eliminar, mensajeDelAsistente, actualizarMensaje, permisoPerfil,
+  enTransaccion, crearConversacion, agregarMensajes, fijar, eliminar, mensajeDelAsistente, actualizarMensaje, reservarGuardadoPlan, liberarGuardadoPlan, permisoPerfil,
   guardarPermisoPerfil, datosDelPerfil,
 };

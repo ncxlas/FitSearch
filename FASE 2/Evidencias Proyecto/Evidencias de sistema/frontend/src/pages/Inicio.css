@@ -2,7 +2,7 @@
    Desde 75rem la columna derecha (objetivo, progreso y citas) acompaña al contenido principal. */
 .inicio {
   display: grid; gap: 1.5rem;
-  grid-template-areas: "hero" "accesos" "panel" "destacados" "banner";
+  grid-template-areas: "hero" "panel" "destacados" "banner";
 }
 .inicio > * { min-width: 0; }
 .inicio h2 { margin: 0; font-size: 1.1rem; }
@@ -59,25 +59,6 @@
 .buscador-general__detalle { flex: none; font-size: 0.75rem; color: var(--color-texto-secundario); }
 .buscador-general .etiqueta-proximamente { margin-left: 0; }
 
-/* Accesos rápidos */
-.inicio__accesos { grid-area: accesos; display: grid; gap: 1rem; }
-.accesos-rapidos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.65rem; margin: 0; padding: 0; list-style: none; }
-.acceso-rapido {
-  display: flex; flex-direction: column; align-items: center; gap: 0.5rem; height: 100%; min-height: 7.75rem; padding: 0.9rem 0.4rem 0.75rem;
-  text-align: center; text-decoration: none; font-size: 0.8rem; font-weight: 600; line-height: 1.25; color: var(--color-primario-oscuro);
-  background: var(--color-superficie); border: 1px solid var(--color-borde); border-radius: 14px; transition: box-shadow 0.15s, transform 160ms var(--curva-salida);
-}
-@media (hover: hover) and (pointer: fine) {
-  .acceso-rapido:hover { box-shadow: var(--sombra-tarjeta); transform: translateY(var(--elevacion-hover)); }
-}
-.acceso-rapido .etiqueta-proximamente { margin: auto 0 0; font-size: 0.6rem; }
-.acceso-rapido__flecha { margin-top: auto; color: var(--color-primario); }
-.acceso-rapido__icono { display: grid; place-items: center; width: 3.1rem; height: 3.1rem; border-radius: 50%; color: var(--color-primario); background: var(--color-info-fondo); }
-.acceso-rapido--centros .acceso-rapido__icono { color: light-dark(#0f8a7e, var(--color-primario)); background: light-dark(#e3f6f4, var(--color-info-fondo)); }
-.acceso-rapido--gimnasios .acceso-rapido__icono { color: var(--color-acento-oscuro); background: light-dark(#fff1e6, var(--color-aviso-fondo)); }
-.acceso-rapido--comidas .acceso-rapido__icono { color: light-dark(#6b4fd8, var(--color-primario)); background: light-dark(#efeafd, var(--color-info-fondo)); }
-.acceso-rapido--asistente .acceso-rapido__icono { color: var(--color-exito); background: var(--color-exito-fondo); }
-
 /* Columna derecha: objetivo, progreso y citas */
 .inicio__panel { grid-area: panel; display: grid; gap: 1rem; align-content: start; }
 .enlace-panel { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; font-weight: 600; text-decoration: none; }
@@ -128,7 +109,6 @@
 
 @media (min-width: 40rem) {
   .inicio__hero { padding: 2.25rem 2rem 3.25rem; }
-  .accesos-rapidos { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .inicio__panel { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
 }
 
@@ -140,8 +120,8 @@
 @media (min-width: 75rem) {
   .inicio {
     grid-template-columns: minmax(0, 1fr) 19rem;
-    grid-template-areas: "hero panel" "accesos panel" "destacados panel" "banner panel";
-    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas: "hero panel" "destacados panel" "banner panel";
+    grid-template-rows: auto auto 1fr;
     align-items: start;
   }
   .inicio__panel { grid-template-columns: 1fr; }
@@ -150,3 +130,12 @@
 @media (min-width: 90rem) {
   .inicio__lista-destacados { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* SC-49 (feedback de usuaria): el buscador recorre toda la app. Con el campo vacío ofrece ideas; las respuestas con tus
+   datos se destacan y «Preguntarle al asistente IA» queda separada al final, para no confundir buscar con conversar. */
+.buscador-general__encabezado { padding: 0.55rem 0.8rem 0.25rem; color: var(--color-texto-secundario); font-size: 0.75rem; font-weight: 600; list-style: none; }
+.buscador-general__opcion--dato .buscador-general__titulo { font-weight: 700; color: var(--color-texto); }
+.buscador-general__opcion--dato .buscador-general__icono { color: var(--color-exito); }
+.buscador-general__opcion--asistente { margin-top: 0.25rem; border-top: 1px solid var(--color-borde); }
+.buscador-general__opcion--asistente .buscador-general__icono { color: var(--color-acento-oscuro, #c2600a); }
+.buscador-general__opcion--idea .buscador-general__titulo { font-style: italic; }

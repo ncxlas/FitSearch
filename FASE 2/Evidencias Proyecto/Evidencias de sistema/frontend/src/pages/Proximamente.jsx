@@ -15,12 +15,12 @@ export default function Proximamente({ seccion, espacio = 'usuario' }) {
       <div className="proximamente__acciones">
         {espacio === 'profesional' ? (
           <>
-            <Link to={secciones.perfil.ruta} className="boton boton--principal boton--compacto">Ver mi perfil profesional <Icono nombre="flecha" tamano={18} /></Link>
+            <Link to={secciones.perfil.ruta} className="boton boton--principal boton--compacto">Ver mi perfil profesional</Link>
             <Link to={secciones.inicio.ruta} className="boton boton--secundario boton--compacto">Volver al inicio</Link>
           </>
         ) : (
           <>
-            <Link to="/profesionales" className="boton boton--principal boton--compacto">Buscar profesionales <Icono nombre="flecha" tamano={18} /></Link>
+            <Link to="/profesionales" className="boton boton--principal boton--compacto">Buscar profesionales</Link>
             <Link to="/inicio" className="boton boton--secundario boton--compacto">Volver al inicio</Link>
           </>
         )}

@@ -41,7 +41,7 @@ describe('Asistente de perfil: pasos pendientes', () => {
 
     expect(body.pasos).toEqual({ tipoCuenta: true, datosPersonales: true, objetivos: true, salud: true });
     expect(body.objetivos).toEqual(OBJETIVOS);
-    expect(body.salud).toEqual(SALUD);
+    expect(body.salud).toEqual({ ...SALUD, condicionOtra: null });
   });
 });
 
@@ -142,8 +142,24 @@ describe('PUT /api/perfil/salud (FS-HU-19)', () => {
     const respuesta = await conSesion(request(app).put('/api/perfil/salud')).send(SALUD);
 
     expect(respuesta.status).toBe(200);
-    expect(saludModel.guardar).toHaveBeenCalledWith(1, SALUD);
-    expect(respuesta.body.salud).toEqual(SALUD);
+    // SC-49: sin «Otra» no se guarda texto libre.
+    expect(saludModel.guardar).toHaveBeenCalledWith(1, { ...SALUD, condicionOtra: null });
+    expect(respuesta.body.salud).toEqual({ ...SALUD, condicionOtra: null });
+  });
+
+  test('SC-49: con «Otra» guarda cuál es (sin espacios sobrantes) y la devuelve', async () => {
+    const cuerpo = { ...SALUD, condicionesMedicas: ['hipertension', 'otra'], condicionOtra: '  Migraña crónica  ' };
+    usuarioModel.buscarPorIdConPerfil.mockResolvedValue(usuarioDePrueba({ informacionSalud: { id: 1, usuarioId: 1, ...cuerpo, condicionOtra: 'Migraña crónica' } }));
+    const respuesta = await conSesion(request(app).put('/api/perfil/salud')).send(cuerpo);
+    expect(respuesta.status).toBe(200);
+    expect(saludModel.guardar.mock.calls[0][1].condicionOtra).toBe('Migraña crónica');
+    expect(respuesta.body.salud.condicionOtra).toBe('Migraña crónica');
+  });
+
+  test('SC-49: un texto en condicionOtra sin marcar «Otra» se descarta', async () => {
+    usuarioModel.buscarPorIdConPerfil.mockResolvedValue(usuarioDePrueba());
+    await conSesion(request(app).put('/api/perfil/salud')).send({ ...SALUD, condicionOtra: 'Algo' });
+    expect(saludModel.guardar.mock.calls[0][1].condicionOtra).toBeNull();
   });
 
   test('si no toma medicamentos guarda la lista de medicamentos vacía', async () => {
@@ -162,6 +178,8 @@ describe('PUT /api/perfil/salud (FS-HU-19)', () => {
     ['toma medicamentos pero no indica cuáles', { ...SALUD, medicamentos: [] }, ['medicamentos']],
     ['dice que no toma pero indica medicamentos', { ...SALUD, tomaMedicamentos: false }, ['medicamentos']],
     ['sin responder si toma medicamentos', { ...SALUD, tomaMedicamentos: 'si' }, ['tomaMedicamentos']],
+    ['«Otra» sin escribir cuál (SC-49)', { ...SALUD, condicionesMedicas: ['otra'], condicionOtra: ' ' }, ['condicionOtra']],
+    ['«Otra» con más de 100 caracteres (SC-49)', { ...SALUD, condicionesMedicas: ['otra'], condicionOtra: 'x'.repeat(101) }, ['condicionOtra']],
   ])('escenario 2: rechaza %s', async (_, cuerpo, campos) => {
     const respuesta = await conSesion(request(app).put('/api/perfil/salud')).send(cuerpo);
 

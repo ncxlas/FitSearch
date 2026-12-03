@@ -29,6 +29,27 @@ const gramosOpcional = body('gramos').optional()
   .isFloat({ min: reglas.gramos.min, max: reglas.gramos.max }).withMessage(mensajeGramos).bail()
   .toFloat()
   .customSanitizer((valor) => Math.round(valor * 10) / 10);
+// SC-49: con «unidad» (distinta de gramos) se indica la cantidad de esa unidad en vez de los gramos; «gramosPorUnidad» es
+// la medida que ajustó la persona y «recordar» la guarda para ese alimento.
+const UNIDADES = reglas.unidades.map(({ valor }) => valor);
+const conUnidad = (req) => req.body?.unidad !== undefined && req.body.unidad !== 'g';
+const unidad = body('unidad').optional().isIn(UNIDADES).withMessage('Elige una unidad de la lista');
+const cantidad = body('cantidad').if((_valor, { req }) => conUnidad(req))
+  .isFloat({ min: reglas.cantidad.min, max: reglas.cantidad.max }).withMessage(`Indica una cantidad entre ${reglas.cantidad.min} y ${reglas.cantidad.max}`).bail()
+  .toFloat()
+  .customSanitizer((valor) => Math.round(valor * 100) / 100);
+const gramosPorUnidad = body('gramosPorUnidad').optional({ values: 'null' })
+  .isFloat({ min: reglas.gramosPorUnidad.min, max: reglas.gramosPorUnidad.max })
+  .withMessage(`Cada unidad debe pesar entre ${reglas.gramosPorUnidad.min} y ${reglas.gramosPorUnidad.max} g`).bail()
+  .toFloat()
+  .customSanitizer((valor) => Math.round(valor * 10) / 10);
+const recordar = body('recordar').optional().isBoolean({ strict: true }).withMessage('Indica si quieres recordar esta medida');
+// Los gramos son obligatorios solo si se anota en gramos.
+const gramosSiCorresponde = body('gramos').if((_valor, { req }) => !conUnidad(req))
+  .isFloat({ min: reglas.gramos.min, max: reglas.gramos.max }).withMessage(mensajeGramos).bail()
+  .toFloat()
+  .customSanitizer((valor) => Math.round(valor * 10) / 10);
+const medidaComida = [unidad, cantidad, gramosPorUnidad, recordar, gramosSiCorresponde];
 const algunCambio = body().custom((cuerpo) => cuerpo?.gramos !== undefined || cuerpo?.momento !== undefined)
   .withMessage('Indica los gramos o el momento del día');
 
@@ -72,4 +93,4 @@ const registrarPlanComida = [
   body('items').isArray({ min: 1, max: 12 }).withMessage('Elige qué alimentos del plan comiste'),
 ];
 
-module.exports = { planComida, idPlanComida, usoPlanComida, registrarPlanComida, peso, idPeso, plan, personalizado, idPersonalizado, metaPeso, id, fechaConsulta, fecha, busqueda, periodo, momento, momentoOpcional, alimentoId, gramos, gramosOpcional, algunCambio };
+module.exports = { medidaComida, planComida, idPlanComida, usoPlanComida, registrarPlanComida, peso, idPeso, plan, personalizado, idPersonalizado, metaPeso, id, fechaConsulta, fecha, busqueda, periodo, momento, momentoOpcional, alimentoId, gramos, gramosOpcional, algunCambio };

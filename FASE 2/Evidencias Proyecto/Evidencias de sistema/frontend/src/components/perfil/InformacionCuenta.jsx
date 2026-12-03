@@ -2,8 +2,10 @@ import { useState } from 'react';
 import Alerta from '../Alerta.jsx';
 import Icono from '../Icono.jsx';
 import BotonGoogle from '../BotonGoogle.jsx';
+import { MENSAJE_RUT, normalizarRut } from '../../services/validaciones.js';
 
-const CAMPOS = ['nombre', 'correo', 'telefono', 'biografia', 'instagram', 'linkedin', 'sitioWeb'];
+// rut (SC-49): solo en la cuenta de usuario; la cuenta profesional lo indica en su verificación.
+const CAMPOS = ['nombre', 'correo', 'rut', 'telefono', 'biografia', 'instagram', 'linkedin', 'sitioWeb'];
 // especialidad (solo el profesional, 16-11-2026): { valor, opciones, guardar(nueva) → texto del aviso }. Se elige aquí
 // y se guarda con el mismo botón, aunque va en su ficha (la descripción de la ficha se dejó de pedir: la presentación
 // ya cumple ese papel).
@@ -33,7 +35,9 @@ function Formulario({ cuenta, guardar, profesional, especialidad, onGuardado, so
     <input className="campo__control" name={name} value={datos[name]} onChange={cambiar} aria-invalid={Boolean(errores[name])} {...props} />
     {errores[name] && <span className="campo__mensaje" role="alert">{errores[name]}</span>}</label>;
   async function enviar(e) {
-    e.preventDefault(); setErrores({}); setAviso(null); setOcupado(true);
+    e.preventDefault(); setErrores({}); setAviso(null);
+    if (!profesional && datos.rut.trim() && !normalizarRut(datos.rut)) { setErrores({ rut: MENSAJE_RUT }); return; }
+    setOcupado(true);
     let cuentaGuardada = false;
     try {
       const cambios = Object.fromEntries(CAMPOS.filter((c) => datos[c] !== (cuenta[c] || '')).map((c) => [c, datos[c]]));
@@ -67,6 +71,10 @@ function Formulario({ cuenta, guardar, profesional, especialidad, onGuardado, so
         {!soloCorreo && <div className="perfil-editor__dos-columnas">
           {campo('nombre', 'Nombre completo', { required: true, maxLength: 100, autoComplete: 'name' })}
           {campo('telefono', 'Teléfono de contacto (opcional)', { type: 'tel', maxLength: 20, autoComplete: 'tel', placeholder: '+56 9 1234 5678' })}
+          {!profesional && <div className="perfil-editor__rut">
+            {campo('rut', 'RUT', { maxLength: 12, autoComplete: 'off', placeholder: '12.345.678-5', 'aria-describedby': 'ayuda-rut-cuenta' })}
+            <span id="ayuda-rut-cuenta" className="campo__ayuda">Te lo pediremos al reservar tu primera hora. Cada RUT puede estar en una sola cuenta de usuario.</span>
+          </div>}
         </div>}
         {especialidad && (
           <div className="campo perfil-editor__especialidad">

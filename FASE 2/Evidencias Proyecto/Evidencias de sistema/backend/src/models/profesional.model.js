@@ -1,4 +1,5 @@
 const { Prisma } = require('@prisma/client');
+const { agenda: reglasAgendaLibres } = require('../../../shared/reglas.json');
 const prisma = require('./prisma');
 const { formasDeComuna, formasDeRegion } = require('../utils/regiones');
 const { claveFotoSql } = require('../utils/fotos');
@@ -28,8 +29,11 @@ const ORDENES = {
 
 // Horarios que se pueden reservar ahora (alias d): futuros en hora de Chile, no retirados, sin reserva activa y fuera de
 // las fechas bloqueadas por el profesional (mejoras del 09-11-2026).
+// Revisión del PO del 02-12-2026: tampoco los que terminan después de las 21:00 (publicados antes de ese límite).
+const HORA_MAXIMA = `${reglasAgendaLibres.horaMaxima}:00`;
 function horariosLibres({ hoy, segundos }) {
   return Prisma.sql`d.retirado = FALSE
+    AND d.hora_fin <= ${HORA_MAXIMA}
     AND (d.fecha > ${hoy} OR (d.fecha = ${hoy} AND TIME_TO_SEC(d.hora_inicio) > ${segundos}))
     AND NOT EXISTS (SELECT 1 FROM reservas rv WHERE rv.disponibilidad_id = d.id AND rv.estado IN ('pendiente', 'confirmada'))
     AND NOT EXISTS (SELECT 1 FROM bloqueos_agenda b WHERE b.profesional_id = d.profesional_id AND d.fecha BETWEEN b.fecha_inicio AND b.fecha_fin)`;
@@ -38,10 +42,21 @@ function horariosLibres({ hoy, segundos }) {
 // La comuna guardada con sus espacios unidos, como unirEspacios de utils/regiones.js (15-11-2026).
 const COMUNA = Prisma.sql`TRIM(REGEXP_REPLACE(p.comuna, '[[:space:]]+', ' '))`;
 
+// SC-49: la comuna de los otros lugares de atención, con los espacios unidos como la principal.
+const COMUNA_LUGAR = Prisma.sql`TRIM(REGEXP_REPLACE(ul.comuna, '[[:space:]]+', ' '))`;
+const enAlgunLugar = (formas) => Prisma.sql`(${COMUNA} IN (${Prisma.join(formas)})
+  OR EXISTS (SELECT 1 FROM ubicaciones_profesional ul WHERE ul.profesional_id = p.id AND ul.activa = TRUE AND ${COMUNA_LUGAR} IN (${Prisma.join(formas)})))`;
+const SIN_DISTANCIA = 99999999;
+
 function construirConsulta({ q, especialidad, comuna, region, modalidad, calificacionMin, soloVerificados, ubicacion, distanciaKm, soloFavoritosDe, ahora, conHorasHasta }) {
+  // SC-49: la distancia es la del lugar de atención más cercano (el principal o cualquiera de los otros).
   const distancia = ubicacion
-    ? Prisma.sql`CASE WHEN p.modalidad <> 'online' AND p.ubicacion_lng IS NOT NULL AND p.ubicacion_lat IS NOT NULL
-      THEN ST_Distance_Sphere(POINT(p.ubicacion_lng, p.ubicacion_lat), POINT(${ubicacion.lng}, ${ubicacion.lat})) / 1000 END`
+    ? Prisma.sql`CASE WHEN p.modalidad <> 'online' THEN NULLIF(LEAST(
+        COALESCE(CASE WHEN p.ubicacion_lng IS NOT NULL AND p.ubicacion_lat IS NOT NULL
+          THEN ST_Distance_Sphere(POINT(p.ubicacion_lng, p.ubicacion_lat), POINT(${ubicacion.lng}, ${ubicacion.lat})) / 1000 END, ${SIN_DISTANCIA}),
+        COALESCE((SELECT MIN(ST_Distance_Sphere(POINT(ud.ubicacion_lng, ud.ubicacion_lat), POINT(${ubicacion.lng}, ${ubicacion.lat}))) / 1000
+          FROM ubicaciones_profesional ud WHERE ud.profesional_id = p.id AND ud.activa = TRUE), ${SIN_DISTANCIA})
+      ), ${SIN_DISTANCIA}) END`
     : Prisma.sql`NULL`;
   const condiciones = [Prisma.sql`r.nombre = 'profesional'`, Prisma.sql`u.activo = true`];
   if (q) {
@@ -54,8 +69,9 @@ function construirConsulta({ q, especialidad, comuna, region, modalidad, calific
   // Con una comuna basta; con solo la región, cualquiera de sus comunas. La intercalación de la tabla no distingue
   // mayúsculas ni tildes, así «san antonio» también es de Valparaíso (14-11-2026). Se compara con los espacios unidos
   // para que también aparezca una comuna guardada antes como «San  Antonio» (15-11-2026).
-  if (comuna) condiciones.push(Prisma.sql`${COMUNA} IN (${Prisma.join(formasDeComuna(comuna))})`);
-  else if (region) condiciones.push(Prisma.sql`${COMUNA} IN (${Prisma.join(formasDeRegion(region))})`);
+  // SC-49: también cuenta la comuna de cualquiera de sus otros lugares de atención.
+  if (comuna) condiciones.push(enAlgunLugar(formasDeComuna(comuna)));
+  else if (region) condiciones.push(enAlgunLugar(formasDeRegion(region)));
   // Quien atiende de ambas formas aparece tanto en "presencial" como en "online".
   if (modalidad) condiciones.push(Prisma.sql`p.modalidad IN (${modalidad}, 'ambas')`);
   if (calificacionMin) condiciones.push(Prisma.sql`COALESCE(c.promedio, 0) >= ${calificacionMin}`);
@@ -94,7 +110,7 @@ function proximasHoras(ids, ahora, hasta) {
   if (!ids.length) return [];
   return prisma.$queryRaw`
     SELECT d.id, d.profesional_id AS profesionalId, DATE_FORMAT(d.fecha, '%Y-%m-%d') AS fecha,
-      TIME_FORMAT(d.hora_inicio, '%H:%i') AS horaInicio, TIME_FORMAT(d.hora_fin, '%H:%i') AS horaFin
+      TIME_FORMAT(d.hora_inicio, '%H:%i') AS horaInicio, TIME_FORMAT(d.hora_fin, '%H:%i') AS horaFin, d.ubicacion_id AS ubicacionId
     FROM disponibilidades d
     WHERE d.profesional_id IN (${Prisma.join(ids)}) AND ${horariosLibres(ahora)} AND d.fecha <= ${hasta}
     ORDER BY d.profesional_id, d.fecha, d.hora_inicio`;
@@ -143,11 +159,16 @@ async function existe(id) {
 // Valores disponibles para los filtros del buscador (solo los que tienen al menos un profesional).
 async function filtros() {
   const donde = { usuario: { activo: true, rol: { nombre: 'profesional' } } };
-  const [especialidades, comunas] = await Promise.all([
+  const [especialidades, comunas, deLugares] = await Promise.all([
     prisma.profesional.findMany({ where: donde, select: { especialidad: true }, distinct: ['especialidad'], orderBy: { especialidad: 'asc' } }),
     prisma.profesional.findMany({ where: { ...donde, comuna: { not: null } }, select: { comuna: true }, distinct: ['comuna'], orderBy: { comuna: 'asc' } }),
+    // SC-49: las comunas de los otros lugares de atención también se ofrecen en el filtro.
+    prisma.ubicacionProfesional.findMany({ where: { activa: true, profesional: donde }, select: { comuna: true }, distinct: ['comuna'] }),
   ]);
-  return { especialidades: especialidades.map((fila) => fila.especialidad), comunas: comunas.map((fila) => fila.comuna) };
+  return {
+    especialidades: especialidades.map((fila) => fila.especialidad),
+    comunas: [...new Set([...comunas.map((fila) => fila.comuna), ...deLugares.map((fila) => fila.comuna)])].sort((a, b) => a.localeCompare(b, 'es')),
+  };
 }
 
 // Ficha propia del profesional (FS-HU-04). La fila de "profesionales" no existe hasta que la completa por primera vez.

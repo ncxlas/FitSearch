@@ -3,6 +3,7 @@ import reglas from '@shared/reglas.json';
 import Icono from '../Icono.jsx';
 import { formatearNumero } from '../../services/formato.js';
 import { BarraReparto } from './RepartoMacros.jsx';
+import { EtiquetasReparto, MarcaCompatible } from './Compatibilidad.jsx';
 import { MACROS, decimal, gramos } from './planComun.js';
 
 const { planes } = reglas.comidas;
@@ -115,7 +116,7 @@ function EditorPersonalizado({ inicial, editando, kcal, pesoKg, proteinaMetaGKg,
   );
 }
 
-function PlanDeLista({ plan, guardando, alUsar, alEditar, alEliminar }) {
+function PlanDeLista({ plan, planComidas, guardando, alUsar, alEditar, alEliminar }) {
   const [confirmando, setConfirmando] = useState(false);
   return (
     <li className={`personalizado${plan.enUso ? ' personalizado--en-uso' : ''}`}>
@@ -139,6 +140,10 @@ function PlanDeLista({ plan, guardando, alUsar, alEditar, alEliminar }) {
           </li>
         ))}
       </ul>
+      <p className="etiquetas-reparto">
+        <EtiquetasReparto porcentajes={plan.porcentajes} />
+        <MarcaCompatible planComidas={planComidas} porcentajes={plan.porcentajes} />
+      </p>
       {confirmando ? (
         <div className="personalizado__confirmar">
           <p>¿Eliminar «{plan.nombre}»?{plan.enUso && ' Desde hoy volverás al plan según tu meta.'}</p>
@@ -157,7 +162,7 @@ function PlanDeLista({ plan, guardando, alUsar, alEditar, alEliminar }) {
 }
 
 // Lista de planes personalizados (11-11-2026; pedido del PO): se guardan varios y se elige cuál usar desde hoy.
-export default function PlanesPersonalizados({ datos, guardando, editor, setEditor, acciones }) {
+export default function PlanesPersonalizados({ datos, guardando, editor, setEditor, acciones, planComidas = null }) {
   const { personalizados, maxPersonalizados, plan, perfil, recomendado } = datos;
   const lleno = personalizados.length >= maxPersonalizados;
   const proteinaMetaGKg = recomendado.proteinasG !== null && perfil.pesoKg
@@ -186,7 +191,7 @@ export default function PlanesPersonalizados({ datos, guardando, editor, setEdit
         <ul className="personalizados__lista">
           {personalizados.map((propio) => (
             <PlanDeLista
-              key={propio.id} plan={propio} guardando={guardando}
+              key={propio.id} plan={propio} planComidas={planComidas} guardando={guardando}
               alUsar={() => acciones.usar(propio)} alEliminar={() => acciones.eliminar(propio)}
               alEditar={() => setEditor({ id: propio.id, nombre: propio.nombre, porcentajes: propio.porcentajes })}
             />

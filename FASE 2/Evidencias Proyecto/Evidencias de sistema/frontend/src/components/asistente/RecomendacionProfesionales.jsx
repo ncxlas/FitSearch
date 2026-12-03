@@ -6,6 +6,9 @@ import Avatar from '../Avatar.jsx';
 import { Calificacion } from '../Calificacion.jsx';
 import Icono from '../Icono.jsx';
 import { Opciones } from '../reservas/ReservarHora.jsx';
+import CampoRut from '../reservas/CampoRut.jsx';
+import useRutPendiente from '../reservas/useRutPendiente.js';
+import { MENSAJE_RUT, normalizarRut } from '../../services/validaciones.js';
 import { diaCorto } from '../agenda/semana.js';
 import { solicitar } from '../../services/api.js';
 import { fechaLarga } from '../../services/agenda.js';
@@ -38,6 +41,10 @@ function ReservaRapida({ profesional, pregunta, modalidadPreferida, onCambio }) 
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const [enviada, setEnviada] = useState(null);
+  // SC-49: el RUT se pide una sola vez, al reservar la primera hora.
+  const [rutPendiente, setRutPendiente] = useRutPendiente();
+  const [rut, setRut] = useState('');
+  const [errorRut, setErrorRut] = useState('');
   const titulo = useRef(null);
   useEffect(() => { if (enviada) titulo.current?.focus(); }, [enviada]);
 
@@ -48,7 +55,7 @@ function ReservaRapida({ profesional, pregunta, modalidadPreferida, onCambio }) 
         <p>{fechaLarga(enviada.fecha)} · {enviada.horaInicio}. {enviada.estado === 'confirmada'
           ? `${primerNombre(nombre)} confirma sus reservas al instante.`
           : `Queda pendiente hasta que ${primerNombre(nombre)} la confirme; te avisaremos por correo.`}</p>
-        <Link to="/citas" className="boton boton--secundario boton--compacto">Ver en Mis citas <Icono nombre="flecha" tamano={16} /></Link>
+        <Link to="/citas" className="boton boton--secundario boton--compacto">Ver en Mis citas</Link>
       </div>
     );
   }
@@ -62,15 +69,21 @@ function ReservaRapida({ profesional, pregunta, modalidadPreferida, onCambio }) 
   }
   async function confirmar(evento) {
     evento.preventDefault();
-    setOcupado(true);
     setError('');
+    setErrorRut('');
+    if (rutPendiente && !normalizarRut(rut)) { setErrorRut(MENSAJE_RUT); return; }
+    setOcupado(true);
     try {
       const { reserva } = await solicitar('/reservas', {
         metodo: 'POST',
-        cuerpo: { disponibilidadId: hora.id, mensaje: mensaje.trim(), primeraVisita, ...(modalidad === 'ambas' && { modalidad: modalidadElegida }) },
+        cuerpo: {
+          disponibilidadId: hora.id, mensaje: mensaje.trim(), primeraVisita, ...(modalidad === 'ambas' && { modalidad: modalidadElegida }),
+          ...(rutPendiente && { rut: normalizarRut(rut) }),
+        },
       });
       setEnviada({ ...hora, estado: reserva?.estado });
     } catch (e) {
+      if (e.detalles?.rut) { setRutPendiente(true); setErrorRut(e.detalles.rut); return; }
       setError(e.message);
       // Otra persona tomó la hora: se vuelven a pedir las horas libres.
       if (e.estado === 409 && e.detalles?.motivo !== 'limite_por_profesional') {
@@ -109,6 +122,7 @@ function ReservaRapida({ profesional, pregunta, modalidadPreferida, onCambio }) 
             <Opciones nombre={`modalidad-ia-${id}`} leyenda="¿Cómo quieres atenderte?" valor={modalidadElegida} onCambiar={setModalidadElegida}
               opciones={[['presencial', 'Presencial'], ['online', 'Online']]} />
           )}
+          {rutPendiente && <CampoRut id={`rut-reserva-ia-${id}`} valor={rut} onCambio={(v) => { setRut(v); setErrorRut(''); }} error={errorRut} disabled={ocupado} />}
           <Alerta>{error}</Alerta>
           <div className="reserva-ia__acciones">
             <button type="submit" className="boton boton--principal boton--compacto"
@@ -257,7 +271,7 @@ export default function RecomendacionProfesionales({ mensaje, pregunta = '', onE
             <p>{ubicacion.estado === 'denegada' ? 'Sin permiso para ver tu ubicación' : 'No pudimos obtener tu ubicación'}, no puedo buscar los más cercanos.
               En el buscador puedes elegir tu comuna o región.</p>
             <div className="recomendacion-ia__botones">
-              <Link to={buscador} className="boton boton--principal boton--compacto">Ver opciones en el buscador <Icono nombre="flecha" tamano={16} /></Link>
+              <Link to={buscador} className="boton boton--principal boton--compacto">Ver opciones en el buscador</Link>
               <button type="button" className="boton boton--secundario boton--compacto" onClick={() => elegirCriterio('calificacion')}>Ver los mejor evaluados</button>
             </div>
           </>
@@ -285,7 +299,7 @@ export default function RecomendacionProfesionales({ mensaje, pregunta = '', onE
       <div className="recomendacion-ia__aviso" aria-live="polite">
         <p>{texto} En el buscador puedes ver todas las opciones que hay.</p>
         <div className="recomendacion-ia__botones">
-          <Link to={buscador} className="boton boton--principal boton--compacto">Ver opciones en el buscador <Icono nombre="flecha" tamano={16} /></Link>
+          <Link to={buscador} className="boton boton--principal boton--compacto">Ver opciones en el buscador</Link>
           {!conHoraHoy && orden !== 'verificados' && (
             <button type="button" className="boton boton--secundario boton--compacto" onClick={() => elegirModalidad(otra)}>Ver {otra === 'online' ? 'los que atienden online' : 'los presenciales'}</button>
           )}
@@ -325,7 +339,7 @@ export default function RecomendacionProfesionales({ mensaje, pregunta = '', onE
         </div>
       )}
       {cuerpo}
-      <Link to={buscador} className="recomendacion-ia__todos">Ver todos en el buscador <Icono nombre="flecha" tamano={14} /></Link>
+      <Link to={buscador} className="recomendacion-ia__todos">Ver todos en el buscador</Link>
     </section>
   );
 }

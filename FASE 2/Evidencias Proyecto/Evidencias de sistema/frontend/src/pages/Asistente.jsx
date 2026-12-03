@@ -4,10 +4,13 @@ import reglas from '@shared/reglas.json';
 import Alerta from '../components/Alerta.jsx';
 import Icono from '../components/Icono.jsx';
 import { useSesion } from '../context/SesionContext.jsx';
+import GraficosRespuesta from '../components/asistente/GraficosRespuesta.jsx';
+import PlanPropuesto from '../components/asistente/PlanPropuesto.jsx';
+import RecomendacionGimnasios from '../components/asistente/RecomendacionGimnasios.jsx';
 import RecomendacionProfesionales from '../components/asistente/RecomendacionProfesionales.jsx';
 import { PermisoPerfil, ResumenDia, Valoracion } from '../components/asistente/PiezasAsistente.jsx';
 import {
-  ACCIONES, bloquesDe, CONSEJOS, fechaCorta, horaDe, seguimientoDe, SUGERENCIAS, textoPermiso,
+  ACCIONES, bloquesDe, destinoDe, ESPACIOS_ASISTENTE, fechaCorta, horaDe, textoPermiso,
 } from '../services/asistente.js';
 import {
   abrirConversacion, actualizarMensaje, eliminarConversacion, enviarMensaje, fijarConversacion, guardarPermisoPerfil, iniciarConversacion,
@@ -42,20 +45,23 @@ function ComidasAgregadas({ comidas }) {
           ))}
         </ul>
       </div>
-      <Link to="/comidas" className="boton boton--secundario boton--compacto comidas-ia__boton">Ver mis comidas <Icono nombre="flecha" tamano={16} /></Link>
+      <Link to="/comidas" className="boton boton--secundario boton--compacto comidas-ia__boton">Ver mis comidas</Link>
     </div>
   );
 }
 
 // FS-HU-08 y SC-47: bajo una recomendación, profesionales reales de esa especialidad (no solo el buscador); bajo
 // «¿Cómo voy hoy?», el resumen del día; y en cada respuesta guardada, «¿Te sirvió?». enVivo: la respuesta que se está
-// escribiendo (aún sin guardar).
+// escribiendo (aún sin guardar). Revisión del PO del 01-12-2026: si la persona buscaba un gimnasio, gimnasios reales.
 function Burbuja({
   id, remitente, contenido, especialidad = null, comidasAgregadas = null, resumenDia = null, modalidad = null, criterio = null,
-  valoracion = null, fecha, pendiente = false, enVivo = false, pregunta = '', onActualizar,
+  gimnasios = false, destino = null, graficos = null, planPropuesto = null, valoracion = null, motivoValoracion = null, comentarioValoracion = null, fecha, pendiente = false,
+  enVivo = false, pregunta = '', onActualizar, espacio = 'usuario',
 }) {
   const esAsistente = remitente === 'asistente';
   const guardada = esAsistente && Boolean(id) && Boolean(onActualizar);
+  // Revisión del PO del 02-12-2026: la sección a la que llevó el asistente queda como un botón para volver a abrirla.
+  const irA = esAsistente ? destinoDe(espacio, destino) : null;
   return (
     <li className={`burbuja burbuja--${remitente}${pendiente ? ' burbuja--pendiente' : ''}${enVivo ? ' burbuja--en-vivo' : ''}`}>
       {esAsistente && <span className="burbuja__avatar" aria-hidden="true"><Icono nombre="robot" tamano={18} /></span>}
@@ -66,9 +72,19 @@ function Burbuja({
           <RecomendacionProfesionales mensaje={{ id, especialidad, modalidad, criterio }} pregunta={pregunta}
             onElegir={(mensajeId, cambios) => onActualizar(mensajeId, cambios, { silencioso: true })} />
         )}
+        {guardada && gimnasios && <RecomendacionGimnasios />}
         {esAsistente && resumenDia && <ResumenDia resumen={resumenDia} />}
         {esAsistente && comidasAgregadas?.length > 0 && <ComidasAgregadas comidas={comidasAgregadas} />}
-        {guardada && <Valoracion valor={valoracion} onValorar={(valor) => onActualizar(id, { valoracion: valor })} />}
+        {esAsistente && graficos && <GraficosRespuesta graficos={graficos} espacio={espacio} />}
+        {guardada && planPropuesto && <PlanPropuesto mensajeId={id} plan={planPropuesto} />}
+        {irA && (
+          <Link to={irA.ruta} className="boton boton--secundario boton--compacto destino-ia">
+            Ir a {irA.etiqueta}
+          </Link>
+        )}
+        {guardada && (
+          <Valoracion valor={valoracion} motivo={motivoValoracion} comentario={comentarioValoracion} onGuardar={(cambios) => onActualizar(id, cambios)} />
+        )}
         {fecha && <time className="burbuja__hora" dateTime={fecha}>{horaDe(fecha)}</time>}
         {pendiente && <span className="burbuja__hora">Enviando…</span>}
       </div>
@@ -76,10 +92,10 @@ function Burbuja({
   );
 }
 
-function ItemConversacion({ conversacion, activa, ahora }) {
+function ItemConversacion({ conversacion, activa, ahora, base }) {
   return (
     <li>
-      <Link to={`/asistente/${conversacion.id}`} className={`conversacion-item${activa ? ' conversacion-item--activa' : ''}`}
+      <Link to={`${base}/${conversacion.id}`} className={`conversacion-item${activa ? ' conversacion-item--activa' : ''}`}
         aria-current={activa ? 'page' : undefined}>
         <span className="conversacion-item__icono" aria-hidden="true"><Icono nombre={conversacion.fijada ? 'chincheta' : 'chat'} tamano={18} activo={activa} /></span>
         <span className="conversacion-item__texto">
@@ -96,7 +112,11 @@ function ItemConversacion({ conversacion, activa, ahora }) {
 // chat al centro y sugerencias y consejos a la derecha. En el celular, la lista y el chat son vistas separadas
 // (/asistente y /asistente/:id), así el botón Atrás del teléfono vuelve a la lista. El banner «¿Necesitas una
 // recomendación?» abre /asistente/nuevo?inicio=profesional con la pregunta para que recomiende un profesional (FS-HU-08).
-export default function Asistente() {
+// Revisión del PO del 01-12-2026: el profesional tiene la misma pantalla en /profesional/asistente (espacio="profesional"),
+// con sus tarjetas, sugerencias y consejos; su asistente conoce su espacio y responde «¿Qué tengo hoy?» con su agenda.
+export default function Asistente({ espacio = 'usuario' }) {
+  const textos = ESPACIOS_ASISTENTE[espacio] ?? ESPACIOS_ASISTENTE.usuario;
+  const base = textos.ruta;
   const { id } = useParams();
   const [parametros] = useSearchParams();
   const { key: navegacion } = useLocation();
@@ -142,7 +162,7 @@ export default function Asistente() {
   // Al llegar un mensaje, la conversación baja hasta el final.
   const cantidad = actual?.mensajes?.length ?? 0;
   useEffect(() => {
-    if (lista.current) lista.current.scrollTop = lista.current.scrollHeight;
+    if (lista.current) lista.current.scrollTop = conversacionId || enviando ? lista.current.scrollHeight : 0;
   }, [cantidad, enviando, conversacionId, enVivo]);
 
   const restantes = estado?.restantesHoy;
@@ -159,7 +179,9 @@ export default function Asistente() {
   // Desde el banner llega con ?inicio=profesional y desde Comidas con ?inicio=comida (FS-HU-09): el comienzo del mensaje
   // queda escrito y el cursor al final para terminarlo. Se atiende una vez por navegación (cada clic), también si la
   // pantalla del asistente ya estaba abierta.
-  const inicioPedido = { profesional: ACCIONES.find((accion) => accion.icono === 'profesional').inicio, comida: 'Agrega a mis comidas de hoy ' }[parametros.get('inicio')];
+  // SC-49: desde el buscador del Inicio llega ?pregunta= con lo que la persona buscó; queda escrito, listo para enviar.
+  const inicioPedido = (espacio === 'usuario' ? { profesional: ACCIONES.find((accion) => accion.icono === 'profesional').inicio, comida: 'Agrega a mis comidas de hoy ' }[parametros.get('inicio')] : undefined)
+    ?? (parametros.get('pregunta')?.slice(0, 500) || undefined);
   const pidePregunta = Boolean(inicioPedido);
   const [navegacionAtendida, setNavegacionAtendida] = useState(null);
   if (pidePregunta && navegacionAtendida !== navegacion) {
@@ -174,8 +196,15 @@ export default function Asistente() {
   function usarInicio(inicio) {
     setTexto(inicio);
     setError('');
-    if (!id) navigate('/asistente/nuevo');
+    if (!id) navigate(`${base}/nuevo`);
     enfocar();
+  }
+
+  // Revisión del PO del 02-12-2026: si el asistente lleva a una sección, la página va ahí; la conversación queda guardada y
+  // su botón «Ir a…» permite volver a abrirla.
+  function irAlDestino(mensajes) {
+    const destino = destinoDe(espacio, mensajes.at(-1)?.destino);
+    if (destino) navigate(destino.ruta);
   }
 
   async function enviar(contenido) {
@@ -189,6 +218,7 @@ export default function Asistente() {
     try {
       if (conversacionId) {
         const { mensajes, restantesHoy } = await enviarMensaje(conversacionId, limpio, { alTexto });
+        irAlDestino(mensajes);
         setAbiertas((previas) => ({ ...previas, [conversacionId]: { ...previas[conversacionId], mensajes: [...previas[conversacionId].mensajes, ...mensajes] } }));
         actualizarHistorial((conversaciones) => conversaciones.map((c) => (c.id === conversacionId
           ? { ...c, fechaActualizacion: mensajes.at(-1).fecha, vistaPrevia: resumir(mensajes.at(-1).contenido) } : c)));
@@ -198,7 +228,8 @@ export default function Asistente() {
         setAbiertas((previas) => ({ ...previas, [conversacion.id]: { conversacion, mensajes } }));
         actualizarHistorial((conversaciones) => [{ ...conversacion, vistaPrevia: resumir(mensajes.at(-1).contenido) }, ...conversaciones]);
         setEstado((previo) => ({ ...previo, restantesHoy }));
-        navigate(`/asistente/${conversacion.id}`, { replace: id === 'nuevo' });
+        navigate(`${base}/${conversacion.id}`, { replace: id === 'nuevo' });
+        irAlDestino(mensajes);
       }
     } catch (e) {
       // El mensaje no se guardó: vuelve al campo para reintentar.
@@ -252,7 +283,7 @@ export default function Asistente() {
       await eliminarConversacion(borradaId);
       setConfirmarBorrado(false);
       actualizarHistorial((conversaciones) => conversaciones.filter((c) => c.id !== borradaId));
-      navigate('/asistente', { replace: true });
+      navigate(base, { replace: true });
     } catch (e) {
       setError(e.message);
     }
@@ -265,7 +296,7 @@ export default function Asistente() {
   const mensajes = actual?.mensajes ?? [];
   const permiso = estado?.permisoPerfil?.valor;
   const mostrarPermiso = Boolean(estado?.permisoPerfil) && (permiso === null || editarPermiso) && !actual?.error;
-  const seguimiento = conversacionId && !enviando && !sinCupo ? seguimientoDe(mensajes.at(-1)) : [];
+  const seguimiento = conversacionId && !enviando && !sinCupo ? textos.seguimiento(mensajes.at(-1)) : [];
   const preguntaDe = (i) => mensajes.slice(0, i).reverse().find((m) => m.remitente === 'usuario')?.contenido ?? '';
 
   return (
@@ -273,7 +304,7 @@ export default function Asistente() {
       <h1 className="solo-lector">Asistente IA</h1>
 
       <aside className="chat-ia__lateral" aria-label="Tus conversaciones">
-        <Link to="/asistente/nuevo" className="boton boton--principal chat-ia__nuevo" onClick={() => setError('')}>
+        <Link to={`${base}/nuevo`} className="boton boton--principal chat-ia__nuevo" onClick={() => setError('')}>
           <Icono nombre="mas" tamano={20} /> Nuevo chat
         </Link>
         {historial?.error && <Alerta>{historial.error}</Alerta>}
@@ -281,7 +312,7 @@ export default function Asistente() {
           <section className="chat-ia__bloque" aria-labelledby="titulo-fijados">
             <h2 id="titulo-fijados" className="chat-ia__subtitulo"><Icono nombre="chincheta" tamano={16} /> Chats fijados</h2>
             <ul className="chat-ia__conversaciones">
-              {fijadas.map((c) => <ItemConversacion key={c.id} conversacion={c} activa={c.id === conversacionId} ahora={ahora} />)}
+              {fijadas.map((c) => <ItemConversacion key={c.id} conversacion={c} activa={c.id === conversacionId} ahora={ahora} base={base} />)}
             </ul>
           </section>
         )}
@@ -292,7 +323,7 @@ export default function Asistente() {
           )}
           {!historial && <p className="chat-ia__vacio" role="status">Cargando tus conversaciones…</p>}
           <ul className="chat-ia__conversaciones">
-            {recientesVisibles.map((c) => <ItemConversacion key={c.id} conversacion={c} activa={c.id === conversacionId} ahora={ahora} />)}
+            {recientesVisibles.map((c) => <ItemConversacion key={c.id} conversacion={c} activa={c.id === conversacionId} ahora={ahora} base={base} />)}
           </ul>
           {recientes.length > RECIENTES_VISIBLES && (
             <button type="button" className="boton-texto chat-ia__ver-todos" aria-expanded={verTodas} onClick={() => setVerTodas(!verTodas)}>
@@ -303,10 +334,14 @@ export default function Asistente() {
       </aside>
 
       <section className="chat-ia__centro" aria-label={actual?.conversacion ? `Conversación: ${actual.conversacion.titulo}` : 'Nueva conversación'}>
-        {conversacionId ? (
-          <header className="chat-ia__cabecera">
-            <Link to="/asistente" className="chat-ia__volver" aria-label="Volver a tus conversaciones"><Icono nombre="flechaIzquierda" tamano={20} /></Link>
-            <h2 className="chat-ia__titulo-chat">{actual?.conversacion?.titulo ?? 'Conversación'}</h2>
+        {/* 03-12-2026: en celular, el chat nuevo y cada conversación tienen la flecha para volver a la lista sin usar la
+            barra inferior. En computador la lista está al lado, así que el chat nuevo no lleva cabecera. */}
+        {Boolean(id) && (
+          <header className={`chat-ia__cabecera${conversacionId ? '' : ' chat-ia__cabecera--nuevo'}`}>
+            <Link to={base} className="chat-ia__volver" aria-label="Volver a tus chats" title="Volver a tus chats">
+              <Icono nombre="flechaIzquierda" tamano={20} />
+            </Link>
+            <h2 className="chat-ia__titulo-chat">{actual?.conversacion?.titulo ?? (conversacionId ? 'Conversación' : 'Nuevo chat')}</h2>
             {actual?.conversacion && (
               <div className="chat-ia__acciones-chat">
                 <button type="button" className="boton-icono" aria-pressed={actual.conversacion.fijada} onClick={alternarFijada}
@@ -319,28 +354,6 @@ export default function Asistente() {
               </div>
             )}
           </header>
-        ) : (
-          <div className="chat-ia__bienvenida">
-            <div className="chat-ia__presentacion">
-              <span className="chat-ia__robot" aria-hidden="true"><Icono nombre="robot" tamano={44} /></span>
-              <div>
-                <h2 className="chat-ia__hola">¡Hola, {nombre}! <span aria-hidden="true">👋</span></h2>
-                <p>Soy tu asistente de FitSearch y estoy aquí para ayudarte con tu salud, el deporte y tu bienestar.</p>
-                {estado?.modo === 'simulado' && (
-                  <p className="chat-ia__modo"><Icono nombre="info" tamano={16} /> Modo de prueba: las respuestas son de ejemplo hasta que se configure el proveedor de IA.</p>
-                )}
-              </div>
-            </div>
-            <ul className="chat-ia__acciones">
-              {ACCIONES.map((accion) => (
-                <li key={accion.titulo}>
-                  <button type="button" className="tarjeta-accion" onClick={() => usarInicio(accion.inicio)}>
-                    <Icono nombre={accion.icono} tamano={24} /> {accion.titulo}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
         )}
 
         {confirmarBorrado && conversacionId && (
@@ -352,45 +365,70 @@ export default function Asistente() {
         )}
 
         <div className="chat-ia__mensajes" ref={lista}>
-          {actual?.error ? (
-            <div className="chat-ia__estado">
-              <Alerta>{actual.error}</Alerta>
-              <Link to="/asistente" className="boton boton--secundario boton--compacto">Ir a tus conversaciones</Link>
-            </div>
-          ) : (
-            <ol className="chat-ia__lista" role="log" aria-label="Mensajes de la conversación" aria-live="polite">
-              {!conversacionId && <Burbuja remitente="asistente" contenido={`Hola, ${nombre}. ¿En qué puedo ayudarte hoy?`} />}
-              {conversacionId && !actual && <li className="chat-ia__vacio" role="status">Cargando la conversación…</li>}
-              {mensajes.map((m, i) => (
-                <Burbuja key={m.id} {...m} pregunta={m.remitente === 'asistente' ? preguntaDe(i) : ''} onActualizar={actualizarRespuesta} />
-              ))}
-              {enviando && <Burbuja remitente="usuario" contenido={enviando} pendiente />}
-              {enviando && enVivo && <Burbuja remitente="asistente" contenido={enVivo} enVivo />}
-              {mostrarPermiso && !enviando && (
-                <li className="burbuja burbuja--asistente burbuja--tarjeta">
-                  <span className="burbuja__avatar" aria-hidden="true"><Icono nombre="robot" tamano={18} /></span>
-                  <div className="burbuja__cuerpo">
-                    <PermisoPerfil actual={permiso ?? null} onGuardar={decidirPermiso} onCerrar={permiso !== null ? () => setEditarPermiso(false) : undefined} />
-                  </div>
-                </li>
-              )}
-            </ol>
-          )}
-          {enviando && !enVivo && <p className="chat-ia__escribiendo" role="status"><span aria-hidden="true" className="chat-ia__puntos" /> El asistente está escribiendo…</p>}
-          {seguimiento.length > 0 && (
-            <ul className="chat-ia__seguimiento" aria-label="Sugerencias para seguir">
-              {seguimiento.map((sugerencia) => (
-                <li key={sugerencia}><button type="button" className="chip-sugerencia" onClick={() => enviar(sugerencia)}>{sugerencia}</button></li>
-              ))}
-            </ul>
-          )}
           {!conversacionId && (
-            <ul className="chat-ia__sugerencias-chat" aria-label="Sugerencias rápidas">
-              {SUGERENCIAS.slice(0, 3).map((sugerencia) => (
-                <li key={sugerencia}><button type="button" className="chip-sugerencia" disabled={Boolean(enviando) || sinCupo} onClick={() => enviar(sugerencia)}>{sugerencia}</button></li>
-              ))}
-            </ul>
+            <div className="chat-ia__bienvenida">
+              <div className="chat-ia__presentacion">
+                <span className="chat-ia__robot" aria-hidden="true"><Icono nombre="robot" tamano={44} /></span>
+                <div>
+                  <h2 className="chat-ia__hola">¡Hola, {nombre}! <span aria-hidden="true">👋</span></h2>
+                  <p>{textos.presentacion}</p>
+                  {estado?.modo === 'simulado' && (
+                    <p className="chat-ia__modo"><Icono nombre="info" tamano={16} /> Modo de prueba: las respuestas son de ejemplo hasta que se configure el proveedor de IA.</p>
+                  )}
+                </div>
+              </div>
+              <ul className="chat-ia__acciones">
+                {textos.acciones.map((accion) => (
+                  <li key={accion.titulo}>
+                    <button type="button" className="tarjeta-accion" onClick={() => usarInicio(accion.inicio)}>
+                      <Icono nombre={accion.icono} tamano={24} /> {accion.titulo}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
+          <div className="chat-ia__hilo">
+            {actual?.error ? (
+              <div className="chat-ia__estado">
+                <Alerta>{actual.error}</Alerta>
+                <Link to={base} className="boton boton--secundario boton--compacto">Ir a tus conversaciones</Link>
+              </div>
+            ) : (
+              <ol className="chat-ia__lista" role="log" aria-label="Mensajes de la conversación" aria-live="polite">
+                {!conversacionId && <Burbuja remitente="asistente" contenido={`Hola, ${nombre}. ¿En qué puedo ayudarte hoy?`} />}
+                {conversacionId && !actual && <li className="chat-ia__vacio" role="status">Cargando la conversación…</li>}
+                {mensajes.map((m, i) => (
+                  <Burbuja key={m.id} {...m} espacio={espacio} pregunta={m.remitente === 'asistente' ? preguntaDe(i) : ''} onActualizar={actualizarRespuesta} />
+                ))}
+                {enviando && <Burbuja remitente="usuario" contenido={enviando} pendiente />}
+                {enviando && enVivo && <Burbuja remitente="asistente" contenido={enVivo} enVivo />}
+                {mostrarPermiso && !enviando && (
+                  <li className="burbuja burbuja--asistente burbuja--tarjeta">
+                    <span className="burbuja__avatar" aria-hidden="true"><Icono nombre="robot" tamano={18} /></span>
+                    <div className="burbuja__cuerpo">
+                      <PermisoPerfil actual={permiso ?? null} onGuardar={decidirPermiso} onCerrar={permiso !== null ? () => setEditarPermiso(false) : undefined} />
+                    </div>
+                  </li>
+                )}
+              </ol>
+            )}
+            {enviando && !enVivo && <p className="chat-ia__escribiendo" role="status"><span aria-hidden="true" className="chat-ia__puntos" /> El asistente está escribiendo…</p>}
+            {seguimiento.length > 0 && (
+              <ul className="chat-ia__seguimiento" aria-label="Sugerencias para seguir">
+                {seguimiento.map((sugerencia) => (
+                  <li key={sugerencia}><button type="button" className="chip-sugerencia" onClick={() => enviar(sugerencia)}>{sugerencia}</button></li>
+                ))}
+              </ul>
+            )}
+            {!conversacionId && (
+              <ul className="chat-ia__sugerencias-chat" aria-label="Sugerencias rápidas">
+                {textos.sugerencias.slice(0, 3).map((sugerencia) => (
+                  <li key={sugerencia}><button type="button" className="chip-sugerencia" disabled={Boolean(enviando) || sinCupo} onClick={() => enviar(sugerencia)}>{sugerencia}</button></li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
 
         <form className="chat-ia__compositor" onSubmit={(evento) => { evento.preventDefault(); enviar(texto); }}>
@@ -399,7 +437,7 @@ export default function Asistente() {
             <label htmlFor="mensaje-asistente" className="solo-lector">Escribe tu mensaje</label>
             <textarea id="mensaje-asistente" ref={campo} rows={1} maxLength={MAX_MENSAJE} value={texto} disabled={sinCupo}
               placeholder={sinCupo ? 'Llegaste al límite de mensajes de hoy' : 'Escribe tu mensaje aquí…'}
-              aria-describedby="ayuda-asistente aviso-asistente"
+              aria-describedby="ayuda-asistente"
               onChange={(evento) => setTexto(evento.target.value)}
               onKeyDown={(evento) => {
                 if (evento.key === 'Enter' && !evento.shiftKey && !evento.nativeEvent.isComposing) {
@@ -412,12 +450,12 @@ export default function Asistente() {
             </button>
           </div>
           <p id="ayuda-asistente" className="chat-ia__ayuda">
-            <span>{restantes === undefined ? '' : sinCupo ? 'Llegaste al límite de mensajes de hoy. Vuelve mañana.' : (restantes === 1 ? 'Te queda 1 mensaje hoy' : `Te quedan ${restantes} mensajes hoy`)}</span>
+            {/* Revisión del PO del 02-12-2026: sin el recuento de mensajes; solo se avisa si se llega al límite del día. */}
+            <span>{sinCupo ? 'Llegaste al límite de mensajes de hoy. Vuelve mañana.' : ''}</span>
             <span>{texto.length}/{MAX_MENSAJE}</span>
           </p>
-          <p id="aviso-asistente" className="chat-ia__aviso">
-            Orientación general: no reemplaza a un profesional de salud. Lo que escribes se procesa con un servicio de IA externo; no incluyas datos que te identifiquen.
-          </p>
+          {/* 03-12-2026: sin el aviso bajo el campo (pedido del usuario); el uso del servicio de IA externo lo explica la
+              tarjeta de permiso del perfil. */}
           {estado?.permisoPerfil && permiso !== null && (
             <p className="chat-ia__perfil">
               {textoPermiso(permiso)}
@@ -431,10 +469,10 @@ export default function Asistente() {
         <section className="chat-ia__bloque" aria-labelledby="titulo-sugerencias">
           <h2 id="titulo-sugerencias" className="chat-ia__subtitulo"><Icono nombre="rayo" tamano={16} /> Sugerencias rápidas</h2>
           <ul className="chat-ia__sugerencias">
-            {SUGERENCIAS.map((sugerencia) => (
+            {textos.sugerencias.map((sugerencia) => (
               <li key={sugerencia}>
                 <button type="button" className="sugerencia" disabled={Boolean(enviando) || sinCupo} onClick={() => enviar(sugerencia)}>
-                  {sugerencia} <Icono nombre="flecha" tamano={16} />
+                  {sugerencia}
                 </button>
               </li>
             ))}
@@ -444,11 +482,11 @@ export default function Asistente() {
           <span className="chat-ia__consejo-icono" aria-hidden="true"><Icono nombre="info" tamano={22} /></span>
           <div>
             <h2 id="titulo-consejo">¿Sabías que…?</h2>
-            <p aria-live="polite">{CONSEJOS[consejo]}</p>
-            <button type="button" className="boton boton--secundario boton--compacto" onClick={() => setConsejo((consejo + 1) % CONSEJOS.length)}>Otro consejo</button>
+            <p aria-live="polite">{textos.consejos[consejo % textos.consejos.length]}</p>
+            <button type="button" className="boton boton--secundario boton--compacto" onClick={() => setConsejo((consejo + 1) % textos.consejos.length)}>Otro consejo</button>
           </div>
         </section>
-        <p className="chat-ia__lema">Tu bienestar, nuestra prioridad.</p>
+        <p className="chat-ia__lema">{textos.lema}</p>
       </aside>
     </div>
   );

@@ -3,6 +3,7 @@ import { Link, useOutletContext } from 'react-router-dom';
 import Alerta from '../Alerta.jsx';
 import Icono from '../Icono.jsx';
 import { TEMAS } from '../diseno/temas.js';
+import { TAMANO_NORMAL, TAMANOS_LETRA } from '../diseno/tamanoLetra.js';
 import InformacionCuenta from '../perfil/InformacionCuenta.jsx';
 import useCuentaPerfil from '../perfil/useCuentaPerfil.js';
 import { solicitar } from '../../services/api.js';
@@ -41,8 +42,42 @@ function MetodosDeAcceso({ cuenta }) {
   </div>;
 }
 
+// Tamaño de la letra (30-11-2026): achicar y agrandar en pasos, con el nivel actual al centro. En los extremos el botón
+// queda con aria-disabled y no con disabled, para que el foco del teclado no se pierda al llegar al límite.
+function TamanoLetra({ tamanoLetra, onCambiar }) {
+  const indice = Math.max(0, TAMANOS_LETRA.findIndex(({ valor }) => valor === tamanoLetra));
+  const ir = (siguiente) => { if (TAMANOS_LETRA[siguiente]) onCambiar(TAMANOS_LETRA[siguiente].valor); };
+  const enMinimo = indice === 0;
+  const enMaximo = indice === TAMANOS_LETRA.length - 1;
+  return <div className="ajustes__letra" role="group" aria-labelledby="ajustes-letra-titulo" aria-describedby="ajustes-letra-ayuda">
+    <div>
+      <h3 id="ajustes-letra-titulo">Tamaño de la letra</h3>
+      <p id="ajustes-letra-ayuda">Cambia la letra de toda la app en este dispositivo.</p>
+    </div>
+    <div className="ajustes__letra-control">
+      <button type="button" className="ajustes__letra-boton" aria-label="Achicar la letra" aria-disabled={enMinimo}
+        onClick={() => !enMinimo && ir(indice - 1)}>
+        <span className="ajustes__letra-a ajustes__letra-a--chica" aria-hidden="true">A</span><span aria-hidden="true">−</span>
+      </button>
+      <output className="ajustes__letra-valor" aria-live="polite">
+        <span>{TAMANOS_LETRA[indice].nombre}</span>
+        <span className="ajustes__letra-niveles" aria-hidden="true">
+          {TAMANOS_LETRA.map(({ valor }, posicion) => <span key={valor} className={posicion <= indice ? 'ajustes__letra-nivel--activo' : undefined} />)}
+        </span>
+      </output>
+      <button type="button" className="ajustes__letra-boton" aria-label="Agrandar la letra" aria-disabled={enMaximo}
+        onClick={() => !enMaximo && ir(indice + 1)}>
+        <span className="ajustes__letra-a ajustes__letra-a--grande" aria-hidden="true">A</span><span aria-hidden="true">+</span>
+      </button>
+    </div>
+    {tamanoLetra !== TAMANO_NORMAL && (
+      <button type="button" className="boton-texto ajustes__letra-restablecer" onClick={() => onCambiar(TAMANO_NORMAL)}>Volver al tamaño normal</button>
+    )}
+  </div>;
+}
+
 function Apariencia() {
-  const { preferenciaTema, cambiarTema } = useOutletContext();
+  const { preferenciaTema, cambiarTema, tamanoLetra, cambiarTamanoLetra } = useOutletContext();
   return <TarjetaAjustes id="ajustes-apariencia" titulo="Apariencia" icono="sol">
     <fieldset className="ajustes__temas" aria-describedby="ajustes-tema-ayuda">
       <legend className="solo-lector">Tema de la aplicación</legend>
@@ -54,6 +89,7 @@ function Apariencia() {
       ))}
     </fieldset>
     <p id="ajustes-tema-ayuda" className="ajustes__nota">Sistema sigue la apariencia de este dispositivo.</p>
+    {cambiarTamanoLetra && <TamanoLetra tamanoLetra={tamanoLetra} onCambiar={cambiarTamanoLetra} />}
   </TarjetaAjustes>;
 }
 

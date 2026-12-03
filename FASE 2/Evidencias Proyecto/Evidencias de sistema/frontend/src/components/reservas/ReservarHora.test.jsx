@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { fichaProfesional, llamadasA, renderizarApp, SESION, simularApi } from '../../tests/utilidades.jsx';
+import { cuentaDePrueba, fichaProfesional, llamadasA, renderizarApp, SESION, simularApi } from '../../tests/utilidades.jsx';
 
 const h = { id: 2, fecha: '2099-10-15', horaInicio: '09:00', horaFin: '10:00', ocupado: false };
 const HORARIOS = [
@@ -187,5 +187,46 @@ describe('Reserva activa con el profesional', () => {
     renderizarApp('/profesionales/3');
     expect(await screen.findByRole('heading', { name: 'octubre 2099' })).toBeInTheDocument();
     expect(screen.queryByText(/Ya tienes una reserva/)).not.toBeInTheDocument();
+  });
+});
+
+// SC-49 (feedback de usuaria): el RUT se pide una sola vez, al reservar la primera hora.
+describe('RUT al reservar la primera hora', () => {
+  const sinRut = { cuenta: { ...cuentaDePrueba(SESION.usuario), rut: '' } };
+  async function llegarAlMensaje() {
+    renderizarApp('/profesionales/3');
+    await userEvent.click(await screen.findByRole('button', { name: '09:00 a 10:00' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar 09:00 a 10:00' }));
+    await userEvent.type(screen.getByLabelText('Qué necesitas consultar'), r.mensaje);
+    await responderPreguntas();
+  }
+
+  test('si la cuenta no tiene RUT lo pide, valida el dígito verificador y lo envía normalizado', async () => {
+    const fetch = simularApi({ ...ficha(), '/api/perfil/cuenta': sinRut, '/api/reservas': (_u, o) => (o.method === 'POST'
+      ? [201, { reserva: { ...r, id: 9, horario: h } }] : [200, { reservas: [] }]) });
+    await llegarAlMensaje();
+    const campo = await screen.findByLabelText('Tu RUT');
+    await userEvent.type(campo, '12.345.678-4');
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar solicitud de reserva' }));
+    expect(await screen.findByText(/Ingresa un RUT válido/)).toBeInTheDocument();
+    expect(llamadasA(fetch, '/api/reservas').some(([, o]) => o.method === 'POST')).toBe(false);
+    await userEvent.clear(campo);
+    await userEvent.type(campo, '12.345.678-5');
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar solicitud de reserva' }));
+    expect(await screen.findByRole('heading', { name: 'Solicitud enviada' })).toBeInTheDocument();
+    expect(JSON.parse(llamadasA(fetch, '/api/reservas').find(([, o]) => o.method === 'POST')[1].body)).toMatchObject({ rut: '12345678-5' });
+  });
+
+  test('con RUT en la cuenta no lo pide; si la API lo exige, aparece el campo con su mensaje', async () => {
+    simularApi({ ...ficha(), '/api/reservas': (_u, o) => (o.method === 'POST'
+      ? [400, { error: 'Ingresa tu RUT', detalles: { rut: 'Ingresa tu RUT para reservar: el profesional lo necesita para identificarte', motivo: 'rut_requerido' } }]
+      : [200, { reservas: [] }]) });
+    await llegarAlMensaje();
+    expect(screen.queryByLabelText('Tu RUT')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar solicitud de reserva' }));
+    expect(await screen.findByLabelText('Tu RUT')).toBeInTheDocument();
+    expect(screen.getByText('Ingresa tu RUT para reservar: el profesional lo necesita para identificarte')).toBeInTheDocument();
+    // Lo escrito se conserva.
+    expect(screen.getByLabelText('Qué necesitas consultar')).toHaveValue(r.mensaje);
   });
 });

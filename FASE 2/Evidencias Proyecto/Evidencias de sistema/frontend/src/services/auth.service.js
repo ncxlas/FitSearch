@@ -13,6 +13,11 @@ export function iniciarSesionConGoogle({ credencial, recordar = false }) {
   return solicitar('/auth/google', { metodo: 'POST', cuerpo: { credencial, recordar }, conSesion: false });
 }
 
+// SC-49: comprueba una cuenta guardada (con su propio token) antes de cambiar a ella.
+export function comprobarSesion(token) {
+  return solicitar('/auth/sesion', { token });
+}
+
 export function cerrarSesion() {
   return solicitar('/auth/logout', { metodo: 'POST' });
 }

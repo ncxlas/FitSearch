@@ -1,4 +1,5 @@
 const { body } = require('express-validator');
+const { normalizarRut, rutValido } = require('../utils/rut');
 
 function fotoValida(foto) {
   if (foto === null || foto === '') return true;
@@ -29,11 +30,14 @@ module.exports = {
     texto('nombre', 100).notEmpty().withMessage('Ingresa tu nombre completo'),
     texto('correo', 150).isEmail().withMessage('Ingresa un correo válido').bail().customSanitizer((v) => v.toLowerCase()),
     texto('telefono', 20).custom((v) => !v || /^\+?[\d\s()-]{8,20}$/.test(v)).withMessage('Ingresa un teléfono válido'),
+    // SC-49: RUT con dígito verificador; vacío lo borra. Se guarda sin puntos y con guion.
+    texto('rut', 20).custom((v) => !v || rutValido(v)).withMessage('Ingresa un RUT válido, con su dígito verificador (ej.: 12.345.678-5)')
+      .bail().customSanitizer((v) => (v ? normalizarRut(v) : v)),
     texto('biografia', 500), enlace('instagram', 200, 'instagram.com'), enlace('linkedin', 200, 'linkedin.com'), enlace('sitioWeb', 250),
     body('foto').optional().custom(fotoValida).withMessage('Usa una foto JPG, PNG o WebP de hasta 48 KB'),
     body('password').optional().isString().bail().isLength({ max: 200 }), texto('credencial', 12000),
     body().custom((v) => v && !Array.isArray(v) && typeof v === 'object'
-      && Object.keys(v).length > 0 && Object.keys(v).every((k) => ['nombre', 'correo', 'telefono', 'biografia', 'instagram', 'linkedin', 'sitioWeb', 'foto', 'password', 'credencial'].includes(k)))
+      && Object.keys(v).length > 0 && Object.keys(v).every((k) => ['nombre', 'correo', 'rut', 'telefono', 'biografia', 'instagram', 'linkedin', 'sitioWeb', 'foto', 'password', 'credencial'].includes(k)))
       .withMessage('Envía solo los datos de tu perfil'),
   ],
   // Eliminar la cuenta (SC-42): hay que escribir ELIMINAR y confirmar la identidad con la contraseña o con Google.

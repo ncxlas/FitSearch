@@ -33,9 +33,10 @@
       },
       "maxDias": 90
     },
+    "horaMaxima": "21:00",
     "vistaSemana": {
       "horaInicio": "08:00",
-      "horaFin": "20:00"
+      "horaFin": "21:00"
     },
     "proximasHoras": {
       "cantidad": 3,
@@ -110,6 +111,23 @@
       "max": 1000
     },
     "intervaloSegundos": 15
+  },
+  "documentos": {
+    "tipos": [
+      { "valor": "receta", "etiqueta": "Receta" },
+      { "valor": "licencia", "etiqueta": "Licencia médica" },
+      { "valor": "examen", "etiqueta": "Examen o resultado" },
+      { "valor": "orden", "etiqueta": "Orden médica" },
+      { "valor": "certificado", "etiqueta": "Certificado" },
+      { "valor": "informe", "etiqueta": "Informe o indicaciones" },
+      { "valor": "otro", "etiqueta": "Otro" }
+    ],
+    "titulo": { "min": 2, "max": 120 },
+    "emisor": { "max": 120 },
+    "nota": { "max": 300 },
+    "maxMb": 5,
+    "maxPorCuenta": 200,
+    "formatos": "PDF, JPG o PNG"
   },
   "especialidadesPorObjetivo": {
     "bajar_peso": [
@@ -248,6 +266,7 @@
     ]
   },
   "salud": {
+    "condicionOtra": { "min": 2, "max": 100 },
     "condicionesMedicas": [
       {
         "valor": "ninguna",
@@ -360,6 +379,7 @@
     "direccion": {
       "max": 150
     },
+    "lugares": { "max": 4, "nombre": { "min": 2, "max": 80 }, "direccion": { "min": 3, "max": 150 } },
     "ubicacionChile": {
       "latMin": -56.5,
       "latMax": -17,
@@ -491,7 +511,215 @@
         "valor": "perfil_salud",
         "etiqueta": "Usar mi perfil y mi información de salud"
       }
-    ]
+    ],
+    "destinos": {
+      "usuario": [
+        {
+          "clave": "inicio",
+          "etiqueta": "Inicio",
+          "ruta": "/inicio"
+        },
+        {
+          "clave": "profesionales",
+          "etiqueta": "Profesionales",
+          "ruta": "/profesionales"
+        },
+        {
+          "clave": "gimnasios",
+          "etiqueta": "Gimnasios",
+          "ruta": "/gimnasios"
+        },
+        {
+          "clave": "comidas",
+          "etiqueta": "Comidas",
+          "ruta": "/comidas"
+        },
+        {
+          "clave": "citas",
+          "etiqueta": "Mis citas",
+          "ruta": "/citas"
+        },
+        {
+          "clave": "confirmar_citas",
+          "etiqueta": "Mis citas › Confirmar asistencia",
+          "ruta": "/citas?grupo=confirmar"
+        },
+        {
+          "clave": "mensajes",
+          "etiqueta": "Mensajes",
+          "ruta": "/mensajes"
+        },
+        {
+          "clave": "favoritos",
+          "etiqueta": "Favoritos",
+          "ruta": "/favoritos"
+        },
+        {
+          "clave": "perfil",
+          "etiqueta": "Mi perfil",
+          "ruta": "/perfil"
+        },
+        {
+          "clave": "configuracion",
+          "etiqueta": "Configuración",
+          "ruta": "/configuracion"
+        }
+      ],
+      "profesional": [
+        {
+          "clave": "inicio",
+          "etiqueta": "Inicio",
+          "ruta": "/profesional/inicio"
+        },
+        {
+          "clave": "agenda",
+          "etiqueta": "Agenda › Calendario",
+          "ruta": "/profesional/agenda"
+        },
+        {
+          "clave": "publicar_horarios",
+          "etiqueta": "Agenda › Publicar horarios",
+          "ruta": "/profesional/agenda?panel=publicar"
+        },
+        {
+          "clave": "bloquear_fechas",
+          "etiqueta": "Agenda › Bloquear fechas",
+          "ruta": "/profesional/agenda?panel=bloquear"
+        },
+        {
+          "clave": "reservas",
+          "etiqueta": "Agenda › Reservas",
+          "ruta": "/profesional/agenda?vista=reservas"
+        },
+        {
+          "clave": "reservas_por_confirmar",
+          "etiqueta": "Agenda › Reservas › Por confirmar",
+          "ruta": "/profesional/agenda?vista=reservas&grupo=pendientes"
+        },
+        {
+          "clave": "clientes",
+          "etiqueta": "Clientes",
+          "ruta": "/profesional/clientes"
+        },
+        {
+          "clave": "mensajes",
+          "etiqueta": "Mensajes",
+          "ruta": "/profesional/mensajes"
+        },
+        {
+          "clave": "reportes",
+          "etiqueta": "Reportes",
+          "ruta": "/profesional/reportes"
+        },
+        {
+          "clave": "perfil",
+          "etiqueta": "Perfil profesional",
+          "ruta": "/profesional/perfil"
+        },
+        {
+          "clave": "perfil_lugar",
+          "etiqueta": "Perfil profesional › Lugar de atención",
+          "ruta": "/profesional/perfil?pestana=lugar"
+        },
+        {
+          "clave": "perfil_experiencia",
+          "etiqueta": "Perfil profesional › Experiencia y formación",
+          "ruta": "/profesional/perfil?pestana=experiencia"
+        },
+        {
+          "clave": "perfil_certificaciones",
+          "etiqueta": "Perfil profesional › Certificaciones",
+          "ruta": "/profesional/perfil?pestana=certificaciones"
+        },
+        {
+          "clave": "perfil_publico",
+          "etiqueta": "Mi perfil público",
+          "ruta": "/profesional/perfil/publico"
+        },
+        {
+          "clave": "configuracion",
+          "etiqueta": "Configuración",
+          "ruta": "/profesional/configuracion"
+        }
+      ],
+      "administrador": [
+        {
+          "clave": "inicio",
+          "etiqueta": "Inicio",
+          "ruta": "/admin/dashboard"
+        },
+        {
+          "clave": "verificaciones",
+          "etiqueta": "Verificaciones",
+          "ruta": "/admin/verificaciones"
+        },
+        {
+          "clave": "profesionales",
+          "etiqueta": "Profesionales",
+          "ruta": "/admin/profesionales"
+        },
+        {
+          "clave": "usuarios",
+          "etiqueta": "Usuarios",
+          "ruta": "/admin/usuarios"
+        },
+        {
+          "clave": "reportes",
+          "etiqueta": "Reportes",
+          "ruta": "/admin/reportes"
+        },
+        {
+          "clave": "opiniones_asistente",
+          "etiqueta": "Reportes › Opiniones del asistente",
+          "ruta": "/admin/reportes#opiniones-asistente"
+        },
+        {
+          "clave": "contenido",
+          "etiqueta": "Contenido",
+          "ruta": "/admin/contenido"
+        },
+        {
+          "clave": "contenido_especialidades",
+          "etiqueta": "Contenido › Especialidades",
+          "ruta": "/admin/contenido?catalogo=especialidades"
+        },
+        {
+          "clave": "contenido_alimentos",
+          "etiqueta": "Contenido › Alimentos",
+          "ruta": "/admin/contenido?catalogo=alimentos"
+        },
+        {
+          "clave": "contenido_gimnasios",
+          "etiqueta": "Contenido › Gimnasios",
+          "ruta": "/admin/contenido?catalogo=establecimientos"
+        }
+      ]
+    },
+    "motivosValoracion": [
+      {
+        "valor": "no_respondio",
+        "etiqueta": "No respondió lo que pregunté"
+      },
+      {
+        "valor": "incorrecta",
+        "etiqueta": "La información no es correcta"
+      },
+      {
+        "valor": "confusa",
+        "etiqueta": "Muy larga o confusa"
+      },
+      {
+        "valor": "no_llevo",
+        "etiqueta": "No me llevó a donde pedí"
+      },
+      {
+        "valor": "otro",
+        "etiqueta": "Otro motivo"
+      }
+    ],
+    "comentarioValoracion": {
+      "max": 300
+    }
   },
   "comidas": {
     "momentos": [
@@ -520,6 +748,20 @@
       "min": 1,
       "max": 2000
     },
+    "unidades": [
+      { "valor": "g", "etiqueta": "Gramos", "corta": "g", "gramos": 1 },
+      { "valor": "porcion", "etiqueta": "Porción", "plural": "porciones", "gramos": 100 },
+      { "valor": "plato", "etiqueta": "Plato", "plural": "platos", "gramos": 250 },
+      { "valor": "taza", "etiqueta": "Taza", "plural": "tazas", "gramos": 240 },
+      { "valor": "vaso", "etiqueta": "Vaso", "plural": "vasos", "gramos": 200 },
+      { "valor": "unidad", "etiqueta": "Unidad", "plural": "unidades", "gramos": 100 },
+      { "valor": "cucharada", "etiqueta": "Cucharada", "plural": "cucharadas", "gramos": 15 },
+      { "valor": "cucharadita", "etiqueta": "Cucharadita", "plural": "cucharaditas", "gramos": 5 },
+      { "valor": "ml", "etiqueta": "Mililitros", "corta": "ml", "gramos": 1 },
+      { "valor": "litro", "etiqueta": "Litros", "plural": "litros", "gramos": 1000 }
+    ],
+    "cantidad": { "min": 0.25, "max": 2000 },
+    "gramosPorUnidad": { "min": 1, "max": 1500 },
     "busqueda": {
       "min": 2,
       "max": 60,
@@ -584,6 +826,12 @@
           20,
           35
         ]
+      },
+      "compatibilidad": {
+        "margenCompatible": 5,
+        "margenParecido": 10,
+        "alto": { "proteinas": 30, "carbohidratos": 55, "grasas": 36 },
+        "bajo": { "carbohidratos": 40 }
       },
       "maxPersonalizados": 10,
       "nombrePersonalizado": {
@@ -676,16 +924,55 @@
       "instagram": {
         "max": 30
       },
-      "categorias": [
-        {
-          "valor": "centro_salud",
-          "etiqueta": "Centro de salud"
-        },
-        {
-          "valor": "gimnasio",
-          "etiqueta": "Gimnasio"
-        }
-      ]
+      "descripcion": {
+        "max": 500
+      },
+      "sitioWeb": {
+        "max": 255
+      },
+      "facebook": {
+        "max": 100
+      },
+      "tiktok": {
+        "max": 24
+      },
+      "horarioNota": {
+        "max": 150
+      },
+      "dias": [
+        { "valor": "lun", "etiqueta": "Lunes" },
+        { "valor": "mar", "etiqueta": "Martes" },
+        { "valor": "mie", "etiqueta": "Miércoles" },
+        { "valor": "jue", "etiqueta": "Jueves" },
+        { "valor": "vie", "etiqueta": "Viernes" },
+        { "valor": "sab", "etiqueta": "Sábado" },
+        { "valor": "dom", "etiqueta": "Domingo" }
+      ],
+      "servicios": [
+        { "valor": "musculacion", "etiqueta": "Máquinas y pesas" },
+        { "valor": "cardio", "etiqueta": "Zona de cardio" },
+        { "valor": "funcional", "etiqueta": "Entrenamiento funcional" },
+        { "valor": "clases", "etiqueta": "Clases grupales" },
+        { "valor": "spinning", "etiqueta": "Spinning" },
+        { "valor": "yoga", "etiqueta": "Yoga o pilates" },
+        { "valor": "combate", "etiqueta": "Boxeo o artes marciales" },
+        { "valor": "piscina", "etiqueta": "Piscina" },
+        { "valor": "entrenador", "etiqueta": "Entrenador en sala" },
+        { "valor": "camarines", "etiqueta": "Camarines y duchas" },
+        { "valor": "estacionamiento", "etiqueta": "Estacionamiento" },
+        { "valor": "accesible", "etiqueta": "Acceso para silla de ruedas" }
+      ],
+      "planes": {
+        "max": 6,
+        "nombre": { "max": 60 },
+        "detalle": { "max": 100 },
+        "precioMax": 2000000
+      },
+      "fotos": {
+        "max": 6,
+        "maxKb": 600,
+        "formatos": "JPG, PNG o WebP"
+      }
     }
   }
 }

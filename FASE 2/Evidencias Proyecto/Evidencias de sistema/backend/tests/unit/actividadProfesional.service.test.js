@@ -1,6 +1,11 @@
 jest.mock('../../src/models/actividadProfesional.model');
 // Las claves de las fotos de los clientes se piden aparte, sin traer las imágenes (revisión del PR 62).
 jest.mock('../../src/models/foto.model');
+// SC-49 (revisión del 28-11-2026): el historial incluye el chat de la pareja y la documentación con ese cliente.
+jest.mock('../../src/models/prisma', () => ({ chatCita: { upsert: jest.fn() } }));
+jest.mock('../../src/services/documentoUsuario.service', () => ({ documentosDePareja: jest.fn() }));
+const prisma = require('../../src/models/prisma');
+const documentos = require('../../src/services/documentoUsuario.service');
 const modelo = require('../../src/models/actividadProfesional.model');
 const fotos = require('../../src/models/foto.model');
 const servicio = require('../../src/services/actividadProfesional.service');
@@ -74,8 +79,15 @@ test('sin reservas, la lista de clientes queda vacía', async () => {
 
 test('el historial de un cliente lista sus citas y marca las que ya pasaron', async () => {
   modelo.reservas.mockResolvedValue(filas.filter((f) => f.usuario.id === 22));
-  const { cliente, citas } = await servicio.historialCliente(7, 22, ahora);
+  prisma.chatCita.upsert.mockResolvedValue({ id: 40, borradoUsuarioHasta: 0, borradoProfesionalHasta: 5 });
+  documentos.documentosDePareja.mockResolvedValue([{ clave: 'chat-9', fuente: 'chat' }]);
+  const { cliente, citas, chatId, documentos: lista } = await servicio.historialCliente(7, 22, ahora);
   expect(modelo.reservas).toHaveBeenCalledWith(3, 22);
+  // La documentación se pide como el profesional (su cuenta, 7) en el chat de la pareja, creado si no existía.
+  expect(prisma.chatCita.upsert.mock.calls[0][0]).toMatchObject({ where: { usuarioId_profesionalId: { usuarioId: 22, profesionalId: 3 } }, create: { usuarioId: 22, profesionalId: 3 } });
+  expect(documentos.documentosDePareja).toHaveBeenCalledWith({ id: 7 }, { chat: { id: 40, borradoUsuarioHasta: 0, borradoProfesionalHasta: 5 }, lado: 'profesional' });
+  expect(chatId).toBe(40);
+  expect(lista).toEqual([{ clave: 'chat-9', fuente: 'chat' }]);
   expect(cliente).toMatchObject({ id: 22, nombre: 'Pedro Soto', totalCitas: 2 });
   expect(citas.map((c) => [c.id, c.pasada])).toEqual([[4, true], [2, true]]);
   expect(citas[0].horario).toEqual({ fecha: '2026-11-10', horaInicio: '11:00', horaFin: '11:45' });

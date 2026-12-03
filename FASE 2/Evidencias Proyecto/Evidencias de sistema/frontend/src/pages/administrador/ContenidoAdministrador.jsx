@@ -1,11 +1,13 @@
+import { useSearchParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import reglas from '@shared/reglas.json';
 import Icono from '../../components/Icono.jsx';
 import { solicitar } from '../../services/api.js';
+import { CamposGimnasio, FotosGimnasio } from './FichaGimnasioAdmin.jsx';
+import { cuerpoExtra, extraDe } from './fichaGimnasio.js';
 
 const { especialidad: REGLA_ESPECIALIDAD } = reglas.profesionales;
 const { alimento: REGLA_ALIMENTO, establecimiento: REGLA_ESTABLECIMIENTO } = reglas.contenido;
-const etiquetaCategoria = (valor) => REGLA_ESTABLECIMIENTO.categorias.find((categoria) => categoria.valor === valor)?.etiqueta ?? valor;
 const numero = (valor) => Number(valor).toLocaleString('es-CL');
 // Los decimales se escriben con coma o punto; la API recibe punto. Un campo vacío se envía vacío para que la API lo pida.
 const leerNumero = (texto) => (String(texto).trim() === '' ? '' : Number(String(texto).trim().replace(',', '.')));
@@ -36,29 +38,44 @@ const CATALOGOS = {
     uso: (n) => (n === 1 ? 'Aparece en 1 registro de comidas' : `Aparece en ${n} registros de comidas`),
     desactivar: 'Puedes desactivarlo para que no aparezca al registrar comidas.',
   },
+  // Desde el 30-11-2026 (SC-50) el directorio es solo de gimnasios y cada uno tiene su ficha completa. La API sigue
+  // llamando al catálogo «establecimientos».
   establecimientos: {
-    nombre: 'Establecimientos', singular: 'establecimiento', femenino: false,
-    explicacion: 'Los centros de salud y gimnasios del directorio, con su comuna, su dirección y su ubicación en el mapa.',
+    nombre: 'Gimnasios', singular: 'gimnasio', femenino: false,
+    explicacion: 'Los gimnasios del directorio: ubicación en el mapa, contacto, redes, horario, servicios, planes y fotos.',
     campos: [
       { clave: 'nombre', etiqueta: 'Nombre', max: REGLA_ESTABLECIMIENTO.nombre.max },
-      { clave: 'categoria', etiqueta: 'Categoría', opciones: REGLA_ESTABLECIMIENTO.categorias },
       { clave: 'comuna', etiqueta: 'Comuna', max: REGLA_ESTABLECIMIENTO.comuna.max },
       { clave: 'direccion', etiqueta: 'Dirección', max: REGLA_ESTABLECIMIENTO.direccion.max },
-      // Opcional: el usuario de Instagram (sin «@»); también se acepta el enlace del perfil (11-11-2026).
-      { clave: 'instagram', etiqueta: 'Instagram (opcional)', max: 100 },
       { clave: 'ubicacionLat', etiqueta: 'Latitud', numerico: true },
       { clave: 'ubicacionLng', etiqueta: 'Longitud', numerico: true },
     ],
-    resumen: (fila) => `${etiquetaCategoria(fila.categoria)} · ${fila.comuna || 'Sin comuna'} · ${fila.direccion}${fila.instagram ? ` · @${fila.instagram}` : ''}`,
+    // Contacto y redes, todos opcionales: van después de «Buscar la ubicación con la dirección».
+    camposContacto: [
+      { clave: 'descripcion', etiqueta: 'Descripción (opcional)', max: REGLA_ESTABLECIMIENTO.descripcion.max, area: true },
+      { clave: 'telefono', etiqueta: 'Teléfono (opcional)', max: 20, tipo: 'tel', ayuda: '+56 9 1234 5678' },
+      { clave: 'whatsapp', etiqueta: 'WhatsApp (opcional)', max: 20, tipo: 'tel', ayuda: '+56 9 1234 5678' },
+      { clave: 'sitioWeb', etiqueta: 'Sitio web (opcional)', max: REGLA_ESTABLECIMIENTO.sitioWeb.max, ayuda: 'www.migimnasio.cl' },
+      // El usuario de cada red (sin «@»); también se acepta el enlace del perfil (Instagram desde el 11-11-2026).
+      { clave: 'instagram', etiqueta: 'Instagram (opcional)', max: 100, ayuda: '@usuario o enlace' },
+      { clave: 'facebook', etiqueta: 'Facebook (opcional)', max: 150, ayuda: 'usuario o enlace' },
+      { clave: 'tiktok', etiqueta: 'TikTok (opcional)', max: 100, ayuda: '@usuario o enlace' },
+    ],
+    resumen: (fila) => [
+      fila.comuna || 'Sin comuna', fila.direccion, fila.horario ? 'con horario' : 'sin horario',
+      fila.fotos?.length ? `${fila.fotos.length} ${fila.fotos.length === 1 ? 'foto' : 'fotos'}` : 'sin fotos',
+    ].join(' · '),
     uso: (n) => (n === 1 ? 'Tiene 1 profesional asociado' : `Tiene ${n} profesionales asociados`),
     desactivar: 'Puedes desactivarlo para que no aparezca en el directorio.',
   },
 };
 const estadoDe = (catalogo, activo) => (CATALOGOS[catalogo].femenino ? (activo ? 'Activa' : 'Inactiva') : (activo ? 'Activo' : 'Inactivo'));
 
+const camposDe = (catalogo) => [...CATALOGOS[catalogo].campos, ...(CATALOGOS[catalogo].camposContacto ?? [])];
+
 // Datos del formulario a partir de un elemento (o vacíos para uno nuevo): los números se muestran con coma.
 function datosDe(catalogo, fila) {
-  return Object.fromEntries(CATALOGOS[catalogo].campos.map(({ clave, numerico, opciones }) => {
+  return Object.fromEntries(camposDe(catalogo).map(({ clave, numerico, opciones }) => {
     if (!fila) return [clave, opciones ? opciones[0].valor : ''];
     return [clave, numerico ? conComa(fila[clave]) : (fila[clave] ?? '')];
   }));
@@ -77,9 +94,12 @@ function useListado(ruta, revision) {
 }
 
 // Formulario para agregar o editar un elemento. Los errores de la API caen en su campo (mismos nombres que la API).
-function FormularioElemento({ catalogo, elemento, alGuardar, alCancelar }) {
+function FormularioElemento({ catalogo, elemento, alGuardar, alCancelar, alCambiarFotos }) {
   const config = CATALOGOS[catalogo];
+  const esGimnasio = catalogo === 'establecimientos';
   const [datos, setDatos] = useState(() => datosDe(catalogo, elemento));
+  // Horario, servicios y planes del gimnasio (SC-50).
+  const [extra, setExtra] = useState(() => extraDe(elemento));
   const [errores, setErrores] = useState({});
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -110,7 +130,10 @@ function FormularioElemento({ catalogo, elemento, alGuardar, alCancelar }) {
     setGuardando(true);
     setError('');
     setErrores({});
-    const cuerpo = Object.fromEntries(config.campos.map(({ clave, numerico }) => [clave, numerico ? leerNumero(datos[clave]) : datos[clave]]));
+    const cuerpo = {
+      ...Object.fromEntries(camposDe(catalogo).map(({ clave, numerico }) => [clave, numerico ? leerNumero(datos[clave]) : datos[clave]])),
+      ...(esGimnasio && cuerpoExtra(extra)),
+    };
     try {
       const { elemento: guardado } = await solicitar(`/administrador/contenido/${catalogo}${elemento ? `/${elemento.id}` : ''}`, {
         metodo: elemento ? 'PUT' : 'POST', cuerpo,
@@ -123,39 +146,49 @@ function FormularioElemento({ catalogo, elemento, alGuardar, alCancelar }) {
     }
   }
 
+  function renderizarCampo({ clave, etiqueta, max, numerico, opciones, area, tipo, ayuda }) {
+    // El error va fuera de la etiqueta: así el campo se sigue llamando solo por su nombre.
+    const control = {
+      id: `contenido-${clave}`, value: datos[clave], onChange: cambiar(clave), 'aria-invalid': Boolean(errores[clave]),
+      'aria-describedby': errores[clave] ? `error-${clave}` : undefined,
+    };
+    let entrada = <input {...control} maxLength={max} inputMode={numerico ? 'decimal' : undefined} type={tipo} placeholder={ayuda} />;
+    if (opciones) {
+      entrada = (
+        <select {...control}>
+          {opciones.map(({ valor, etiqueta: nombre }) => <option key={valor} value={valor}>{nombre}</option>)}
+        </select>
+      );
+    } else if (area) entrada = <textarea {...control} maxLength={max} rows={3} />;
+    return (
+      <div key={clave} className={`admin__campo${errores[clave] ? ' admin__campo--error' : ''}${area ? ' admin__campo--ancho' : ''}`}>
+        <label htmlFor={control.id}>{etiqueta}</label>
+        {entrada}
+        {errores[clave] && <small id={`error-${clave}`}>{errores[clave]}</small>}
+      </div>
+    );
+  }
+
   return (
     <form className="admin__tarjeta admin__formulario" onSubmit={guardar} noValidate aria-labelledby="titulo-formulario-contenido">
       <h2 id="titulo-formulario-contenido">{titulo}</h2>
       {error && <p role="alert" className="admin__error">{error}</p>}
-      <div className="admin__campos">
-        {config.campos.map(({ clave, etiqueta, max, numerico, opciones }) => {
-          // El error va fuera de la etiqueta: así el campo se sigue llamando solo por su nombre.
-          const control = {
-            id: `contenido-${clave}`, value: datos[clave], onChange: cambiar(clave), 'aria-invalid': Boolean(errores[clave]),
-            'aria-describedby': errores[clave] ? `error-${clave}` : undefined,
-          };
-          return (
-            <div key={clave} className={errores[clave] ? 'admin__campo admin__campo--error' : 'admin__campo'}>
-              <label htmlFor={control.id}>{etiqueta}</label>
-              {opciones ? (
-                <select {...control}>
-                  {opciones.map(({ valor, etiqueta: nombre }) => <option key={valor} value={valor}>{nombre}</option>)}
-                </select>
-              ) : (
-                <input {...control} maxLength={max} inputMode={numerico ? 'decimal' : undefined} />
-              )}
-              {errores[clave] && <small id={`error-${clave}`}>{errores[clave]}</small>}
-            </div>
-          );
-        })}
-      </div>
-      {catalogo === 'establecimientos' && (
-        <div className="admin__ubicacion">
-          <button type="button" onClick={buscarUbicacion} disabled={ubicacion.buscando || !datos.comuna.trim()}>
-            <Icono nombre="pin" /> {ubicacion.buscando ? 'Buscando…' : 'Buscar la ubicación con la dirección'}
-          </button>
-          {ubicacion.mensaje && <p role="status">{ubicacion.mensaje}</p>}
-        </div>
+      <div className="admin__campos">{config.campos.map(renderizarCampo)}</div>
+      {esGimnasio && (
+        <>
+          <div className="admin__ubicacion">
+            <button type="button" onClick={buscarUbicacion} disabled={ubicacion.buscando || !datos.comuna.trim()}>
+              <Icono nombre="pin" /> {ubicacion.buscando ? 'Buscando…' : 'Buscar la ubicación con la dirección'}
+            </button>
+            {ubicacion.mensaje && <p role="status">{ubicacion.mensaje}</p>}
+          </div>
+          <h3 className="admin-gimnasio__titulo">Contacto y redes</h3>
+          <div className="admin__campos">{config.camposContacto.map(renderizarCampo)}</div>
+          <CamposGimnasio extra={extra} setExtra={setExtra} errores={errores} />
+          {elemento
+            ? <FotosGimnasio gimnasio={elemento} alCambiar={alCambiarFotos} />
+            : <p className="admin-gimnasio__ayuda">Guarda el gimnasio para subir sus fotos.</p>}
+        </>
       )}
       <div className="admin__acciones-formulario">
         <button type="submit" className="admin__boton" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
@@ -166,9 +199,11 @@ function FormularioElemento({ catalogo, elemento, alGuardar, alCancelar }) {
 }
 
 // Contenido del administrador (FS-HU-30): agregar, editar, desactivar y eliminar especialidades, alimentos y
-// establecimientos. Lo que está en uso no se elimina: se ofrece desactivarlo, sin perder el historial.
+// gimnasios (los establecimientos; solo gimnasios desde el 30-11-2026, SC-50). Lo que está en uso no se elimina: se ofrece desactivarlo, sin perder el historial.
 export default function ContenidoAdministrador() {
-  const [catalogo, setCatalogo] = useState('especialidades');
+  // Revisión del PO del 02-12-2026: el asistente puede abrir un catálogo (?catalogo=establecimientos).
+  const [enlace] = useSearchParams();
+  const [catalogo, setCatalogo] = useState(() => (CATALOGOS[enlace.get('catalogo')] ? enlace.get('catalogo') : 'especialidades'));
   const [estado, setEstado] = useState('');
   const [busqueda, setBusqueda] = useState('');
   const [q, setQ] = useState('');
@@ -276,7 +311,7 @@ export default function ContenidoAdministrador() {
 
       {formulario ? (
         <FormularioElemento key={`${catalogo}-${formulario.elemento?.id ?? 'nuevo'}`} catalogo={catalogo} elemento={formulario.elemento}
-          alGuardar={alGuardar} alCancelar={() => setFormulario(null)} />
+          alGuardar={alGuardar} alCancelar={() => setFormulario(null)} alCambiarFotos={() => setRevision((valor) => valor + 1)} />
       ) : (
         <button type="button" className="admin__boton admin__agregar" onClick={() => { reiniciarMensajes(); setConfirmacion(null); setFormulario({ elemento: null }); }}>
           <Icono nombre="mas" /> Agregar {config.singular}

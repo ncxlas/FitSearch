@@ -1,0 +1,17 @@
+.portada__filtro {
+  display: flex; align-items: center; gap: 0.75rem; min-width: 0; min-height: 3.75rem; padding: 0.6rem 0.9rem;
+  border: 1px solid var(--p-borde-fuerte); border-radius: 14px; background: var(--p-campo); transition: border-color 150ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .portada__filtro:hover { border-color: rgb(214 236 250 / 42%); }
+}
+.portada__filtro > .icono { flex-shrink: 0; color: #9fd3f2; }
+.portada__filtro > span { flex: 1; min-width: 0; }
+.portada__filtro > span > span { display: block; color: var(--p-texto-suave); font-size: 0.8125rem; font-weight: 600; }
+.portada__filtro input, .portada__filtro select {
+  width: 100%; min-height: 1.75rem; padding: 0; border: 0; background: transparent; color: var(--p-texto); font: inherit; font-size: 1rem; color-scheme: dark;
+}
+.portada__filtro input::placeholder { color: #93adbe; opacity: 1; }
+.portada__filtro select option { background: #10374c; color: #f3f8fc; }
+.portada__filtro:focus-within { outline: 3px solid #ffb35d; outline-offset: 2px; }
+.portada__filtro input:focus, .portada__filtro select:focus { outline: none; }

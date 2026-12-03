@@ -38,6 +38,8 @@
 .perfil-editor .campo { min-width: 0; margin: 0; display: grid; gap: .4rem; }
 .perfil-editor .campo__etiqueta { font-size: .85rem; color: light-dark(#123f61, var(--color-primario)); font-weight: 600; }
 .perfil-editor .campo__control { min-width: 0; width: 100%; padding: .75rem .85rem; border: 1px solid light-dark(#cbddea, var(--color-borde)); border-radius: .65rem; background: light-dark(#fbfdff, var(--color-superficie)); color: light-dark(#163b58, var(--color-primario)); font: inherit; font-size: .9rem; }
+/* El relleno de arriba pisa el de index.css: los campos con ícono (peso, altura, edad…) recuperan su espacio a la izquierda. */
+.perfil-editor .campo--icono .campo__control { padding-left: 2.75rem; }
 .perfil-editor textarea.campo__control { resize: vertical; min-height: 6rem; }
 .perfil-editor .campo__control:focus-visible { outline: 3px solid #79bfeb55; outline-offset: 1px; border-color: #1472a5; }
 .perfil-editor .campo__control[aria-invalid="true"] { border-color: #c44730; }
@@ -131,3 +133,6 @@
 
 /* Los paneles visitados conservan sus borradores sin exponer controles ocultos al teclado. */
 .perfil-editor__panel[hidden] { display: none; }
+
+/* SC-49: el RUT de la cuenta de usuario, con su ayuda debajo. */
+.perfil-editor__rut { display: grid; gap: 0.3rem; align-content: start; }

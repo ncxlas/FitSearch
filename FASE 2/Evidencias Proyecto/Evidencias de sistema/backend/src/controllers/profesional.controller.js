@@ -31,6 +31,9 @@ function filtrosDesdeConsulta(query) {
 async function listar(req, res) {
   res.json(await servicio.listar({ ...filtrosDesdeConsulta(req.query), usuarioId: req.usuario.id }));
 }
+async function mapa(req, res) {
+  res.json(await servicio.mapa({ ...filtrosDesdeConsulta(req.query), usuarioId: req.usuario.id }));
+}
 async function ficha(req, res) { res.json(await servicio.ficha(Number(req.params.id), req.usuario)); }
 async function filtros(req, res) { res.json(await servicio.filtros()); }
 
@@ -59,5 +62,5 @@ async function verificarPerfil(req, res) {
 }
 
 module.exports = {
-  listar, ficha, filtros, filtrosDesdeConsulta, obtenerMiFicha, guardarMiFicha, ubicarDireccion, direccionDelPunto, verificarPerfil,
+  listar, mapa, ficha, filtros, filtrosDesdeConsulta, obtenerMiFicha, guardarMiFicha, ubicarDireccion, direccionDelPunto, verificarPerfil,
 };

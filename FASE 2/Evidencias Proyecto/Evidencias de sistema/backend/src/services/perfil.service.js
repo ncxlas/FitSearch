@@ -37,6 +37,8 @@ function formatearSalud(salud) {
   if (!salud) return null;
   return {
     condicionesMedicas: lista(salud.condicionesMedicas),
+    // SC-49: cuál es la condición cuando se marcó «Otra».
+    condicionOtra: salud.condicionOtra ?? null,
     tomaMedicamentos: salud.tomaMedicamentos,
     medicamentos: lista(salud.medicamentos),
     alergias: lista(salud.alergias),
@@ -90,9 +92,11 @@ async function actualizarObjetivos(usuarioId, { objetivoPrincipal, comidasDia, h
   return obtener(usuarioId);
 }
 
-async function actualizarSalud(usuarioId, { condicionesMedicas, tomaMedicamentos, medicamentos, alergias }) {
+async function actualizarSalud(usuarioId, { condicionesMedicas, condicionOtra, tomaMedicamentos, medicamentos, alergias }) {
   await saludModel.guardar(usuarioId, {
     condicionesMedicas,
+    // Solo se guarda si marcó «Otra» (el validador ya exige el texto en ese caso).
+    condicionOtra: condicionesMedicas.includes('otra') ? String(condicionOtra ?? '').trim() : null,
     tomaMedicamentos,
     medicamentos: tomaMedicamentos ? medicamentos : [],
     alergias,

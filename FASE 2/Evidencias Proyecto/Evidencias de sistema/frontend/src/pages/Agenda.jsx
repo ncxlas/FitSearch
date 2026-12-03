@@ -1,7 +1,7 @@
 import { Avisos, Confirmacion, DetallesCita } from '../components/reservas/piezasAgenda.jsx';
 import useVolverFoco from '../components/reservas/useVolverFoco.js';
 import ListadoReservas from './ListadoReservas.jsx';
-import { esProxima } from '../services/reservas.js';
+import { esperaAsistencia, esProxima } from '../services/reservas.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { solicitar } from '../services/api.js';
@@ -55,6 +55,11 @@ function ProximasCitas({ compactoProfesional }) {
               <p><strong>{fechaHorario(r.horario)}</strong></p>
               {r.mensaje && <p className="agenda__mensaje">{r.mensaje}</p>}
               <DetallesCita r={r} profesional={compactoProfesional} compacto />
+              {/* SC-49: la persona confirma su asistencia; el profesional ve que ya la confirmó. */}
+              {r.asistenciaConfirmada && <p className="agenda__asistencia"><Icono nombre="calendarioCheck" tamano={15} /> Asistencia confirmada</p>}
+              {!compactoProfesional && esperaAsistencia(r, ahora) && (
+                <Link className="agenda__enlace" to={`/citas?grupo=confirmar&reserva=${r.id}`}><Icono nombre="calendarioCheck" tamano={16} /> Confirmar mi asistencia</Link>
+              )}
             </div>
           </article>
         ))}

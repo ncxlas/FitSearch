@@ -32,18 +32,20 @@ async function responderEnVivo(res, trabajo) {
   }
 }
 
-async function estado(req, res) { res.json(await servicio.estado(req.usuario.id)); }
+async function estado(req, res) { res.json(await servicio.estado(req.usuario.id, req.usuario.rol)); }
 async function guardarPermisoPerfil(req, res) { res.json(await servicio.guardarPermisoPerfil(req.usuario.id, req.body.permiso)); }
 async function listar(req, res) { res.json(await servicio.listar(req.usuario.id)); }
 async function obtener(req, res) { res.json(await servicio.obtener(req.usuario.id, Number(req.params.id))); }
 async function iniciar(req, res) {
-  if (pideEnVivo(req)) return responderEnVivo(res, (alTexto) => servicio.iniciar(req.usuario.id, req.body.mensaje, new Date(), alTexto));
-  return res.status(201).json(await servicio.iniciar(req.usuario.id, req.body.mensaje));
+  const { id: usuarioId, rol } = req.usuario;
+  if (pideEnVivo(req)) return responderEnVivo(res, (alTexto) => servicio.iniciar(usuarioId, req.body.mensaje, new Date(), alTexto, rol));
+  return res.status(201).json(await servicio.iniciar(usuarioId, req.body.mensaje, new Date(), null, rol));
 }
 async function enviar(req, res) {
   const id = Number(req.params.id);
-  if (pideEnVivo(req)) return responderEnVivo(res, (alTexto) => servicio.enviar(req.usuario.id, id, req.body.mensaje, new Date(), alTexto));
-  return res.status(201).json(await servicio.enviar(req.usuario.id, id, req.body.mensaje));
+  const { id: usuarioId, rol } = req.usuario;
+  if (pideEnVivo(req)) return responderEnVivo(res, (alTexto) => servicio.enviar(usuarioId, id, req.body.mensaje, new Date(), alTexto, rol));
+  return res.status(201).json(await servicio.enviar(usuarioId, id, req.body.mensaje, new Date(), null, rol));
 }
 async function fijar(req, res) { res.json(await servicio.fijar(req.usuario.id, Number(req.params.id), req.body.fijada)); }
 async function eliminar(req, res) {
@@ -52,8 +54,10 @@ async function eliminar(req, res) {
 }
 // SC-47: valoración de una respuesta y modalidad u orden elegidos en la tarjeta de la recomendación.
 async function actualizarMensaje(req, res) {
-  const { valoracion, modalidad, criterio } = req.body;
-  res.json(await servicio.actualizarMensaje(req.usuario.id, Number(req.params.id), { valoracion, modalidad, criterio }));
+  const { valoracion, modalidad, criterio, motivoValoracion, comentarioValoracion } = req.body;
+  res.json(await servicio.actualizarMensaje(req.usuario.id, Number(req.params.id), { valoracion, modalidad, criterio, motivoValoracion, comentarioValoracion }));
 }
 
-module.exports = { estado, guardarPermisoPerfil, listar, obtener, iniciar, enviar, fijar, eliminar, actualizarMensaje };
+async function guardarPlan(req, res) { res.json(await servicio.guardarPlan(req.usuario.id, Number(req.params.id))); }
+
+module.exports = { estado, guardarPermisoPerfil, listar, obtener, iniciar, enviar, fijar, eliminar, actualizarMensaje, guardarPlan };

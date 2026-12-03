@@ -12,7 +12,7 @@ test.each(['/', '/inicio', '/profesional/perfil'])('una cuenta administrativa en
     '/api/administrador/dashboard': {
       hoy: '2026-11-11', cola: { total: 0, masAntiguaDias: null, primeras: [] }, actividad: [], ultimasCuentas: [],
       cifras: { cuentas: { actual: 0, anterior: 0 }, reservas: { actual: 0, anterior: 0 }, resenas: { actual: 0, anterior: 0 }, preguntas: { actual: 0, anterior: 0 } },
-      plataforma: { usuariosActivos: 0, usuariosInactivos: 0, profesionalesActivos: 0, establecimientos: {}, profesionales: 0, verificados: 0 },
+      plataforma: { usuariosActivos: 0, usuariosInactivos: 0, profesionalesActivos: 0, gimnasios: 0, profesionales: 0, verificados: 0 },
     },
   });
   renderizarApp(ruta);

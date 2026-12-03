@@ -4,7 +4,7 @@ const prisma = require('./prisma');
 
 const ALIMENTO = { id: true, nombre: true, sinonimos: true, calorias: true, proteinasG: true, carbohidratosG: true, grasasG: true, activo: true };
 const REGISTRO = {
-  id: true, fecha: true, momento: true, alimentoId: true, descripcionAlimento: true, gramos: true,
+  id: true, fecha: true, momento: true, alimentoId: true, descripcionAlimento: true, gramos: true, unidad: true, cantidad: true,
   calorias: true, proteinasG: true, carbohidratosG: true, grasasG: true, origen: true, fechaCreacion: true,
 };
 const comoDia = (fecha) => new Date(`${fecha}T00:00:00Z`);
@@ -64,4 +64,20 @@ const obtener = (id, usuarioId) => prisma.registroComida.findFirst({ where: { id
 const actualizar = (id, datos) => prisma.registroComida.update({ where: { id }, data: datos, select: REGISTRO });
 const eliminar = (id, usuarioId) => prisma.registroComida.deleteMany({ where: { id, usuarioId } });
 
-module.exports = { buscarAlimentos, obtenerAlimento, delDia, caloriasPorDia, totalesPorDia, caloriasPorMomento, crear, obtener, actualizar, eliminar };
+// SC-49: gramos de las unidades caseras de unos alimentos: las del catálogo y, si se indica la persona, sus medidas propias.
+function equivalencias(alimentoIds) {
+  return prisma.equivalenciaAlimento.findMany({ where: { alimentoId: { in: alimentoIds } }, select: { alimentoId: true, unidad: true, gramos: true } });
+}
+function porcionesDe(usuarioId, alimentoIds) {
+  return prisma.porcionUsuario.findMany({ where: { usuarioId, alimentoId: { in: alimentoIds } }, select: { alimentoId: true, unidad: true, gramos: true } });
+}
+const guardarPorcion = (usuarioId, alimentoId, unidad, gramos) => prisma.porcionUsuario.upsert({
+  where: { usuarioId_alimentoId_unidad: { usuarioId, alimentoId, unidad } },
+  create: { usuarioId, alimentoId, unidad, gramos },
+  update: { gramos },
+});
+
+module.exports = {
+  buscarAlimentos, obtenerAlimento, delDia, caloriasPorDia, totalesPorDia, caloriasPorMomento, crear, obtener, actualizar, eliminar,
+  equivalencias, porcionesDe, guardarPorcion,
+};

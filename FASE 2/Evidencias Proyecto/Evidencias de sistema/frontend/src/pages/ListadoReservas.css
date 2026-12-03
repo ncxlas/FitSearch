@@ -9,6 +9,17 @@
 .listado-reservas__ayuda { margin: 1rem 0; font-size: .82rem; line-height: 1.6; color: var(--color-texto-secundario); }
 .listado-reservas__ayuda > span { display: block; font-size: .74rem; }
 .listado-reservas .agenda__buscador { padding: 1rem; border-radius: 14px; border: 1px solid var(--color-borde); background: var(--color-superficie); }
+.listado-reservas .listado-reservas__alternar-filtros { display: none; }
+@media (width < 48rem) {
+  .listado-reservas .listado-reservas__alternar-filtros { display: inline-flex; min-height: 2.75rem; padding-inline: 0.8rem; }
+  .listado-reservas__alternar-filtros[aria-expanded='true'] > .icono:last-child { transform: rotate(180deg); }
+  .listado-reservas__alternar-filtros[aria-expanded='false'] + .agenda__buscador { display: none; }
+  .listado-reservas .agenda__buscador {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    margin-top: 0.6rem;
+  }
+  .listado-reservas__alternar-filtros ~ .listado-reservas__leyenda { margin-top: 0.75rem; }
+}
 .listado-reservas .agenda__tarjeta { padding: 1.15rem 1.25rem; align-items: start; }
 .listado-reservas .agenda__tarjeta > div:first-child { min-width: 0; }
 .listado-reservas .agenda__tarjeta h3 { overflow-wrap: anywhere; margin-block: .6rem .4rem; font-size: 1rem; }
@@ -23,3 +34,37 @@
 .listado-reservas--citas .listado-reservas__grupos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .listado-reservas--citas .listado-reservas__grupos > button { flex-wrap: wrap; column-gap: .35rem; }
 @media (max-width: 39.99rem) { .listado-reservas__grupos { gap: .5rem; } .listado-reservas__grupos > button { padding: .8rem; font-size: .8rem; } .listado-reservas__paginacion > div { flex-wrap: wrap; } }
+
+/* SC-49: «Anular hora» desde el Inicio o la portada explica dónde está el botón. */
+.listado-reservas__guia {
+  display: flex; align-items: flex-start; gap: 0.5rem; margin: 0 0 1rem; padding: 0.7rem 0.9rem; border-radius: 12px;
+  background: var(--color-info-fondo); color: var(--color-texto); font-size: 0.85rem; line-height: 1.5;
+}
+.listado-reservas__guia .icono { flex: none; margin-top: 0.1rem; color: var(--color-primario); }
+
+/* SC-49 (feedback de usuaria): la persona confirma que asistirá y el profesional lo ve en la tarjeta de la cita. */
+.agenda__asistencia {
+  display: inline-flex; align-items: center; gap: 0.3rem; margin: 0.35rem 0 0 0.4rem; padding: 0.15rem 0.55rem;
+  border-radius: 999px; background: var(--color-exito-fondo); color: var(--color-exito); font-size: 0.75rem; font-weight: 700;
+}
+p.agenda__asistencia { margin-left: 0; }
+/* La cita que llega marcada desde el recordatorio por correo. */
+.agenda__tarjeta--destacada { outline: 2px solid var(--color-primario-vivo, #1a73e8); outline-offset: 2px; }
+
+/* Revisión del PO del 01-12-2026: con varios lugares de atención, cada reserva lleva el color de su lugar (el mismo del
+   calendario) en una franja a la izquierda y en la línea del lugar, y una leyenda arriba dice qué color es cada uno. El
+   color no es la única pista: la tarjeta también escribe el nombre y la dirección del lugar. */
+.listado-reservas .agenda__tarjeta--lugar { position: relative; overflow: hidden; padding-left: 1.6rem; }
+.listado-reservas .agenda__tarjeta--lugar::before {
+  content: ''; position: absolute; inset: 0 auto 0 0; width: 6px; background: var(--color-lugar);
+}
+.listado-reservas .agenda__lugar[data-lugar] {
+  display: inline-flex; align-items: center; padding: 0.2rem 0.65rem; border-radius: 999px; font-weight: 600; color: var(--color-texto);
+  background: color-mix(in srgb, var(--color-lugar) 13%, transparent); border: 1px solid color-mix(in srgb, var(--color-lugar) 35%, transparent);
+}
+.listado-reservas .agenda__lugar[data-lugar] .icono { margin-top: 0; color: var(--color-lugar); }
+.listado-reservas__leyenda {
+  display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin: 0 0 1rem; padding: 0; list-style: none; font-size: 0.8rem; color: var(--color-texto);
+}
+.listado-reservas__leyenda li { display: inline-flex; align-items: center; gap: 0.4rem; min-width: 0; overflow-wrap: anywhere; }
+.listado-reservas__leyenda li > span { color: var(--color-texto-secundario); }

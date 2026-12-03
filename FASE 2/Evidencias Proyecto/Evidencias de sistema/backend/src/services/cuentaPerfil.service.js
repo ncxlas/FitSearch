@@ -4,14 +4,16 @@ const google = require('./google.service');
 const { refirmarToken } = require('./auth.service');
 const ErrorHttp = require('../utils/ErrorHttp');
 
-const CAMPOS = ['telefono', 'biografia', 'instagram', 'linkedin', 'sitioWeb', 'foto'];
+const CAMPOS = ['rut', 'telefono', 'biografia', 'instagram', 'linkedin', 'sitioWeb', 'foto'];
+// SC-49: el RUT es único entre cuentas de usuario.
+const RUT_REPETIDO = 'Ese RUT ya está registrado en otra cuenta de usuario';
 const incluir = { rol: true, datosCuenta: true };
 function respuesta(u) {
   return {
     usuario: { id: u.id, nombre: u.nombre, correo: u.correo, rol: u.rol.nombre, rolConfirmado: u.rolConfirmado === true },
     cuenta: {
       nombre: u.nombre, correo: u.correo, fechaRegistro: u.fechaRegistro,
-      telefono: u.datosCuenta?.telefono ?? '', biografia: u.datosCuenta?.biografia ?? '',
+      rut: u.datosCuenta?.rut ?? '', telefono: u.datosCuenta?.telefono ?? '', biografia: u.datosCuenta?.biografia ?? '',
       instagram: u.datosCuenta?.instagram ?? '', linkedin: u.datosCuenta?.linkedin ?? '', sitioWeb: u.datosCuenta?.sitioWeb ?? '',
       foto: u.datosCuenta?.foto ?? null, tienePassword: Boolean(u.passwordHash), tieneGoogle: Boolean(u.googleId),
     },
@@ -26,6 +28,10 @@ async function obtener(id) {
 async function guardar(id, datos, vencimiento) {
   const anterior = await prisma.usuario.findUnique({ where: { id }, include: incluir });
   if (!anterior) throw new ErrorHttp(401, 'La cuenta ya no está disponible');
+  // SC-49: el RUT de la cuenta profesional se maneja en su verificación, no aquí.
+  if (datos.rut !== undefined && anterior.rol.nombre !== 'usuario') {
+    throw new ErrorHttp(400, 'El RUT de tu cuenta profesional se indica en la verificación de tu perfil', { rut: 'Indícalo en la verificación de tu perfil' });
+  }
   const cambiaCorreo = datos.correo !== undefined && datos.correo !== anterior.correo;
   if (cambiaCorreo) {
     let confirmada = false;
@@ -53,6 +59,7 @@ async function guardar(id, datos, vencimiento) {
     });
     return { ...respuesta(actual), ...(cambiaCorreo && { token: refirmarToken(actual, vencimiento) }) };
   } catch (error) {
+    if (error.code === 'P2002' && String(error.meta?.target ?? '').includes('rut')) throw new ErrorHttp(409, RUT_REPETIDO, { rut: RUT_REPETIDO });
     if (error.code === 'P2002') throw new ErrorHttp(409, 'No se puede usar ese correo', { correo: 'Ya existe una cuenta con ese correo' });
     throw error;
   }

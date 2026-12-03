@@ -1,32 +1,89 @@
-.especialidades { display: grid; gap: 1rem; }
+﻿.especialidades--inicio { --carrusel-margen: 0px; --carrusel-ancho: 86%; grid-column: 1 / -1; }
 .especialidad {
-  position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden;
-  border: 1px solid light-dark(#e3edf2, var(--color-borde)); border-radius: 20px; background: light-dark(#fff, var(--color-superficie)); color: light-dark(#0a263d, var(--color-primario)); text-decoration: none;
-  transition: transform 180ms ease, box-shadow 180ms ease;
+  position: relative; display: flex; flex-direction: column; block-size: 14.5rem; min-width: 0; overflow: hidden;
+  border: 1px solid var(--color-borde); border-radius: 14px; background: var(--color-superficie); color: var(--color-texto);
 }
-.especialidad__foto { display: block; width: 100%; height: 15rem; object-fit: cover; object-position: center 10%; }
+/* La foto cubre toda la tarjeta y el texto va encima (pedido del 03-12-2026). Cerrada, un degradado oscuro deja ver la
+   imagen arriba y asegura el contraste abajo; abierta («Qué hace»), la misma foto queda de fondo, difuminada y más
+   oscura, y la explicación completa se lee encima. */
+.especialidad { border-color: transparent; background: #0b2a42; color: #fff; }
+.especialidad__foto {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 28%;
+  transition: filter 200ms ease, transform 200ms ease;
+}
 .especialidad:nth-child(3) .especialidad__foto { object-position: 72% center; }
-.especialidad__contenido { display: flex; flex: 1; flex-direction: column; padding: 1.3rem; }
-.especialidad h3 { margin: 0; color: inherit; font-size: 1.15rem; line-height: 1.3; letter-spacing: -0.03em; }
-.especialidad p { margin: 0.6rem 0 1.2rem; color: light-dark(#597085, var(--color-texto-secundario)); font-size: 0.88rem; line-height: 1.65; }
-.especialidad__enlace { display: inline-flex; align-items: center; gap: 0.6rem; margin-top: auto; color: light-dark(#075583, var(--color-primario)); font-size: 0.88rem; font-weight: 600; }
-.especialidad:focus-visible { outline: 3px solid var(--color-acento); outline-offset: 4px; }
+/* Al difuminarla se agranda un poco, para que el borde borroso no se vea en las esquinas. */
+.especialidad--seleccionada .especialidad__foto { filter: blur(6px); transform: scale(1.12); }
+/* ::after y no ::before: va después de la foto en el orden de pintado, así la capa oscura queda entre la foto y el texto. */
+.especialidad::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgb(4 22 38 / 0%) 30%, rgb(4 22 38 / 62%) 58%, rgb(4 22 38 / 92%) 100%);
+}
+.especialidad--seleccionada::after { background: rgb(4 22 38 / 74%); }
+.especialidad .especialidad__contenido { position: relative; z-index: 1; text-shadow: 0 1px 3px rgb(4 22 38 / 45%); }
+.especialidad:not(.especialidad--seleccionada) .especialidad__contenido { justify-content: flex-end; }
+.especialidad .especialidad__contenido :is(p, li) { color: rgb(255 255 255 / 90%); }
+.especialidad .especialidad__contenido :is(.especialidad__enlace, .especialidad__ver, .especialidad__mas summary, .especialidad__cerrar) { color: #fff; }
+.especialidad:not(.especialidad--seleccionada) .especialidad__enlace { margin-top: 0; }
+.especialidad .especialidad__ver { border-top-color: rgb(255 255 255 / 25%); }
+.especialidad .especialidad__lectura { scrollbar-color: rgb(255 255 255 / 35%) transparent; }
+.especialidad__contenido { display: flex; flex: 1; flex-direction: column; min-height: 0; gap: 0.36rem; padding: 0.75rem 0.85rem; }
+.especialidad__cabecera { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.especialidad h3 { margin: 0; color: inherit; font-size: 1rem; line-height: 1.3; }
+.especialidad p { margin: 0 0 0.25rem; color: var(--color-texto-secundario); font-size: 0.83rem; line-height: 1.5; }
+.especialidad__enlace {
+  display: inline-flex; align-items: center; gap: 0.45rem; margin-top: auto;
+  color: var(--color-primario); font-size: 0.8rem; font-weight: 600;
+}
+.especialidad__alternar {
+  padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.especialidad__alternar::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.especialidad--seleccionada .especialidad__alternar::after { content: none; }
+.especialidad__alternar:focus-visible { outline: none; }
+.especialidad:has(.especialidad__alternar:focus-visible) { outline: 3px solid var(--color-acento); outline-offset: -3px; }
 @media (hover: hover) and (pointer: fine) {
-  .especialidad:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgb(8 61 88 / 10%); }
+  .especialidad:hover { border-color: var(--color-primario-vivo); }
 }
-/* En el Inicio, la foto ocupa toda la tarjeta y el texto va sobre un degradado. Desde el 11-11-2026 también en celular,
-   donde las tarjetas se deslizan como carrusel: así cada una es más baja y la pantalla queda más limpia. */
-.especialidades--inicio .especialidad { min-height: 18rem; border: 0; color: #fff; }
-.especialidades--inicio .especialidad__foto { position: absolute; inset: 0; height: 100%; }
-.especialidades--inicio .especialidad__contenido { position: relative; justify-content: flex-end; padding: 6rem 1rem 1.2rem; background: linear-gradient(0deg, #062638 0%, rgb(6 38 56 / 83%) 28%, transparent 75%); }
-.especialidades--inicio .especialidad h3 { font-size: 1.05rem; }
-.especialidades--inicio .especialidad p { margin-bottom: 1rem; color: #e0edf5; font-size: 0.78rem; }
-.especialidades--inicio .especialidad__enlace { margin-top: 0; color: #fff; }
-.especialidades--inicio .especialidad__enlace .icono { color: #ff9b3d; }
-@media (min-width: 40rem) {
-  .especialidades { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .especialidad__foto { height: 17rem; }
-  .especialidades--inicio .especialidad { min-height: 21rem; }
-  .especialidades--inicio .especialidad__foto { height: 100%; }
+
+/* Los controles quedan debajo de las tarjetas para que no tapen la foto ni el texto. */
+.inicio__especialidades .carrusel { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; gap: 0.3rem 0.75rem; }
+.inicio__especialidades .carrusel__boton { position: static; grid-row: 2; transform: none; box-shadow: none; }
+.inicio__especialidades .carrusel__boton--atras { grid-column: 1; }
+.inicio__especialidades .carrusel__boton--adelante { grid-column: 3; }
+.inicio__especialidades .carrusel__boton:disabled { opacity: 0.35; transform: none; }
+.inicio__especialidades .carrusel__boton:active { transform: scale(0.96); }
+.inicio__especialidades .carrusel__controles { grid-area: 2 / 2; margin: 0; }
+
+.especialidad__detalle { display: grid; flex: 1; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; gap: 0.25rem; }
+.especialidad__detalle[hidden] { display: none; }
+.especialidad__lectura { overflow-y: auto; padding: 0.15rem 0.25rem 0 0; scrollbar-width: thin; scrollbar-color: var(--color-borde) transparent; }
+.especialidad__lectura p, .especialidad__lectura ul { margin: 0; color: var(--color-texto-secundario); font-size: 0.83rem; line-height: 1.55; }
+.especialidad__cerrar {
+  display: grid; place-items: center; flex-shrink: 0; width: 2.75rem; min-height: 2.75rem; padding: 0;
+  border: 0; border-radius: 10px; background: transparent; color: var(--color-primario); cursor: pointer;
 }
-@media (prefers-reduced-motion: reduce) { .especialidad { transition: none; } }
+.especialidad__ver, .especialidad__mas summary {
+  display: flex; align-items: center; color: var(--color-primario);
+  font-weight: 600; font-size: 0.82rem; text-decoration: underline; text-underline-offset: 3px;
+}
+.especialidad__ver { min-height: 2.75rem; border-top: 1px solid var(--color-borde); }
+.especialidad__mas summary { width: fit-content; min-height: 2.25rem; cursor: pointer; }
+.especialidad__mas summary::-webkit-details-marker { display: none; }
+.especialidad__mas ul { padding-left: 1.15rem; margin-bottom: 0.5rem; }
+.especialidad :is(.especialidad__cerrar, .especialidad__lectura, a, summary):focus-visible { outline: 2px solid var(--color-acento); outline-offset: -2px; border-radius: 6px; }
+@media (hover: hover) and (pointer: fine) {
+  .especialidad .especialidad__cerrar:hover { background: rgb(255 255 255 / 15%); }
+}
+@container especialidades (min-width: 30rem) {
+  .especialidades--inicio { --carrusel-ancho: calc((100% - 0.75rem) / 2); }
+}
+@container especialidades (min-width: 45rem) {
+  .especialidades--inicio { --carrusel-ancho: calc((100% - 1.5rem) / 3); }
+  .especialidad { block-size: 15.25rem; }
+  .especialidad__contenido { padding: 0.95rem 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inicio__especialidades .carrusel__boton:active { transform: none; }
+  .especialidad__foto { transition: none; }
+}

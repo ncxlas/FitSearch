@@ -350,7 +350,8 @@
 .redactar {
   display: grid;
   flex: none;
-  grid-template-columns: minmax(0, 1fr) auto;
+  /* SC-49: botón para adjuntar un documento, campo y enviar. */
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: end;
   gap: 0.6rem;
   padding: 0.75rem;
@@ -359,3 +360,4 @@
 .redactar .alerta { grid-column: 1 / -1; margin: 0; }
 .redactar__campo { min-height: 2.75rem; max-height: 8rem; resize: none; field-sizing: content; line-height: 1.45; }
 .redactar__enviar.boton { width: 2.75rem; min-height: 2.75rem; padding: 0; }
+.redactar__adjuntar { width: 2.75rem; height: 2.75rem; }

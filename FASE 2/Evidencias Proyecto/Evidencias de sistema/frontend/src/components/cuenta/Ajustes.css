@@ -15,6 +15,33 @@
 .ajustes__temas input { margin: 0; accent-color: var(--color-accion); }
 .ajustes__temas .icono { flex: none; }
 .ajustes__nota { margin-top: .6rem; }
+/* Tamaño de la letra (30-11-2026): bajo el tema, en la misma tarjeta, separado por una línea como «Métodos de inicio de sesión». */
+.ajustes__letra { display: grid; gap: .65rem; margin-top: .85rem; padding-top: .85rem; border-top: 1px solid var(--color-borde); }
+.ajustes__letra h3 { margin: 0; font-size: .95rem; }
+.ajustes__letra p { margin: .25rem 0 0; font-size: .85rem; color: var(--color-texto-secundario); }
+.ajustes__letra-control { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .5rem; padding: .3rem; border: 1px solid var(--color-borde); border-radius: 12px; background: var(--color-fondo); }
+.ajustes__letra-boton {
+  display: inline-flex; align-items: center; justify-content: center; gap: .1rem; min-width: 3.25rem; min-height: 2.75rem; padding: 0 .8rem;
+  border: 1px solid var(--color-borde); border-radius: 9px; background: var(--color-superficie); color: var(--color-primario-oscuro);
+  font: inherit; font-weight: 700; line-height: 1; cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
+}
+.ajustes__letra-a--chica { font-size: .85rem; }
+.ajustes__letra-a--grande { font-size: 1.25rem; }
+.ajustes__letra-boton:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 2px; }
+.ajustes__letra-boton:not([aria-disabled='true']):active { transform: scale(var(--escala-presion)); }
+.ajustes__letra-boton[aria-disabled='true'] { opacity: .4; cursor: not-allowed; }
+.ajustes__letra-valor { display: grid; justify-items: center; gap: .35rem; min-width: 0; font-size: .9rem; font-weight: 600; color: var(--color-primario-oscuro); text-align: center; }
+.ajustes__letra-niveles { display: flex; gap: .25rem; }
+.ajustes__letra-niveles span { width: 1.1rem; height: .3rem; border-radius: 999px; background: var(--color-borde); transition: background-color 150ms ease; }
+.ajustes__letra-niveles .ajustes__letra-nivel--activo { background: var(--color-accion); }
+.ajustes__letra-restablecer { justify-self: start; }
+@media (hover: hover) and (pointer: fine) {
+  .ajustes__letra-boton:not([aria-disabled='true']):hover { border-color: var(--color-primario); background: var(--color-info-fondo); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ajustes__letra-boton, .ajustes__letra-niveles span { transition: none; }
+}
 .ajustes__preferencias { margin: 0; padding: 0; list-style: none; }
 .ajustes__preferencias li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .7rem; align-items: start; padding: .75rem 0; }
 .ajustes__preferencias li + li { border-top: 1px solid var(--color-borde); }

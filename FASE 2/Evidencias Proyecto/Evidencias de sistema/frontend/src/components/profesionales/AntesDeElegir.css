@@ -1,0 +1,16 @@
+/* «Antes de elegir» como ventana al entrar a Profesionales (SC-49). El recuadro fijo de la página conserva su estilo. */
+.antes-de-elegir__lista { display: grid; gap: 0.85rem; margin: 0.25rem 0 0; padding: 0; list-style: none; }
+.antes-de-elegir__lista li { display: flex; align-items: flex-start; gap: 0.75rem; color: var(--color-texto-secundario); font-size: 0.95rem; line-height: 1.55; }
+.antes-de-elegir__lista strong { color: var(--color-texto); }
+.antes-de-elegir__icono {
+  display: grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem;
+  border-radius: 0.75rem; color: var(--color-primario); background: var(--color-info-fondo);
+}
+.antes-de-elegir__nota { margin: 1rem 0 0; color: var(--color-texto-secundario); font-size: 0.85rem; }
+/* La casilla «No volver a mostrar» a la izquierda y «Entendido» a la derecha; en celular, la casilla queda sobre el botón. */
+.antes-de-elegir__acciones { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; margin-top: 1.25rem; }
+.antes-de-elegir__casilla { min-height: 2.75rem; font-size: 0.92rem; }
+@media (max-width: 30rem) {
+  .antes-de-elegir__acciones { flex-direction: column; align-items: stretch; }
+  .antes-de-elegir__acciones .boton { width: 100%; }
+}

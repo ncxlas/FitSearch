@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icono from '../Icono.jsx';
 import kinesiologia from '../../assets/inicio/kinesiologia.webp';
@@ -20,8 +20,11 @@ const OBJETIVOS = [
 
 const consultaReducida = '(prefers-reduced-motion: reduce)';
 
-export default function VitrinaObjetivos() {
+export default function VitrinaObjetivos({ ampliada = false }) {
+  const idDetalle = useId();
   const raiz = useRef(null);
+  const lista = useRef(null);
+  const gesto = useRef(null);
   const [actual, setActual] = useState(0);
   const [pausada, setPausada] = useState(false);
   // El foco pausa la rotación para permitir recorrer las opciones con el teclado.
@@ -46,45 +49,114 @@ export default function VitrinaObjetivos() {
     return () => observador.disconnect();
   }, []);
 
+  useEffect(() => {
+    if (!ampliada) return;
+    const fila = lista.current;
+    const opcion = fila?.children[actual];
+    if (!opcion || fila.scrollWidth <= fila.clientWidth) return;
+
+    const marco = fila.getBoundingClientRect();
+    const limites = opcion.getBoundingClientRect();
+    if (limites.left >= marco.left && limites.right <= marco.right) return;
+    fila.scrollTo({ left: fila.scrollLeft + limites.left - marco.left, behavior: automatica ? 'smooth' : 'auto' });
+  }, [actual, ampliada, automatica]);
+
   // La barra de progreso del objetivo activo es el reloj: al terminar su animación pasa al siguiente. Así, pausar
   // la barra (foco o el botón) también pausa la rotación, y al reanudar sigue desde donde iba.
   const avanza = automatica && !pausada && !focoDentro && !fuera;
-  const siguiente = () => setActual((indice) => (indice + 1) % OBJETIVOS.length);
+  const desplazar = (paso) => setActual((indice) => (indice + paso + OBJETIVOS.length) % OBJETIVOS.length);
   const elegido = OBJETIVOS[actual];
 
+  function mover(paso) {
+    setPausada(true);
+    desplazar(paso);
+  }
+
+  function seleccionarObjetivo(indice) {
+    if (ampliada && indice !== actual) setPausada(true);
+    setActual(indice);
+  }
+
+  function alternarPausa() {
+    if (ampliada && pausada) setFocoDentro(false);
+    setPausada(!pausada);
+  }
+
+  function iniciarGesto({ touches }) {
+    gesto.current = touches.length === 1 ? touches[0] : null;
+  }
+
+  function terminarGesto({ changedTouches }) {
+    const inicio = gesto.current;
+    gesto.current = null;
+    if (!inicio) return;
+    const fin = Array.from(changedTouches).find(({ identifier }) => identifier === inicio.identifier);
+    if (!fin) return;
+    const dx = fin.clientX - inicio.clientX;
+    const dy = fin.clientY - inicio.clientY;
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.25) mover(dx < 0 ? 1 : -1);
+  }
+
+  function recorrerConTeclado(evento) {
+    if (evento.altKey || evento.metaKey || evento.ctrlKey) return;
+    if (evento.key !== 'ArrowLeft' && evento.key !== 'ArrowRight') return;
+    evento.preventDefault();
+    mover(evento.key === 'ArrowRight' ? 1 : -1);
+  }
+
+  const pausa = automatica && (
+    <button type="button" className="vitrina__pausa" onClick={alternarPausa} aria-controls={idDetalle}
+      aria-label={pausada ? 'Reanudar la rotación de objetivos' : 'Pausar la rotación de objetivos'}>
+      <Icono nombre={pausada ? 'reproducir' : 'pausa'} tamano={18} />
+    </button>
+  );
+  const progreso = automatica && <span className="vitrina__progreso" key={actual} onAnimationEnd={() => { if (avanza) desplazar(1); }} aria-hidden="true" />;
+
   return (
-    <div ref={raiz} className="vitrina" data-automatica={automatica || undefined} data-avanza={avanza || undefined}
+    <div ref={raiz} className={ampliada ? 'vitrina vitrina--ampliada' : 'vitrina'} data-automatica={automatica || undefined} data-avanza={avanza || undefined}
       onFocus={() => setFocoDentro(true)} onBlur={(evento) => { if (!evento.currentTarget.contains(evento.relatedTarget)) setFocoDentro(false); }}>
-      <div className="vitrina__escenario" aria-live={avanza ? 'off' : 'polite'}>
-        {OBJETIVOS.map(({ especialidad, imagen, encuadre }, indice) => (
-          <img key={especialidad} className="vitrina__foto" src={imagen} alt="" width={760} height={900}
-            loading="lazy" decoding="async" data-activa={indice === actual} style={{ objectPosition: encuadre }} />
-        ))}
-        <div className="vitrina__texto" key={elegido.especialidad}>
-          <p className="vitrina__especialidad">{elegido.especialidad}</p>
-          <h3>{elegido.objetivo}</h3>
-          <p>{elegido.texto}</p>
-          <Link to={`/profesionales?${new URLSearchParams({ especialidad: elegido.especialidad })}`} className="boton boton--principal">
-            Ver profesionales de {elegido.especialidad} <Icono nombre="flecha" tamano={18} />
-          </Link>
+      <div className="vitrina__escenario">
+        <div className="vitrina__visual" onTouchStart={ampliada ? iniciarGesto : undefined}
+          onTouchEnd={ampliada ? terminarGesto : undefined} onTouchCancel={ampliada ? () => { gesto.current = null; } : undefined}>
+          {OBJETIVOS.map(({ especialidad, imagen, encuadre }, indice) => (
+            <img key={especialidad} className="vitrina__foto" src={imagen} alt="" width={760} height={900}
+              loading="lazy" decoding="async" data-activa={indice === actual} style={{ objectPosition: encuadre }} />
+          ))}
         </div>
-        {automatica && (
-          <button type="button" className="vitrina__pausa" onClick={() => setPausada((valor) => !valor)}
-            aria-label={pausada ? 'Reanudar la rotación de objetivos' : 'Pausar la rotación de objetivos'}>
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
-              {pausada ? <path d="M8 5.5v13l10.5-6.5Z" /> : <><rect x="6.5" y="5" width="3.5" height="14" rx="1" /><rect x="14" y="5" width="3.5" height="14" rx="1" /></>}
-            </svg>
-          </button>
-        )}
+        <div className="vitrina__detalle">
+          <div id={idDetalle} aria-live={avanza ? 'off' : 'polite'}>
+            <div className="vitrina__texto" key={elegido.especialidad}>
+              <p className="vitrina__especialidad">{elegido.especialidad}</p>
+              <h3>{elegido.objetivo}</h3>
+              <p>{elegido.texto}</p>
+              <Link to={`/profesionales?${new URLSearchParams({ especialidad: elegido.especialidad })}`} className="boton boton--principal">
+                Ver profesionales de {elegido.especialidad} <Icono nombre="flecha" tamano={18} className="portada__flecha" />
+              </Link>
+            </div>
+          </div>
+          {ampliada && (
+            <div className="vitrina__controles" role="group" aria-label="Navegación de objetivos" onKeyDown={recorrerConTeclado}>
+              <button type="button" onClick={() => mover(-1)} aria-controls={idDetalle} aria-label="Objetivo anterior">
+                Anterior
+              </button>
+              <span className="vitrina__posicion">{actual + 1} de {OBJETIVOS.length}</span>
+              <button type="button" onClick={() => mover(1)} aria-controls={idDetalle} aria-label="Objetivo siguiente">
+                Siguiente
+              </button>
+              {pausa}
+            </div>
+          )}
+        </div>
+        {ampliada ? progreso : pausa}
       </div>
 
-      <ul className="vitrina__lista" aria-label="Objetivos">
+      <ul ref={lista} className="vitrina__lista" aria-label="Objetivos">
         {OBJETIVOS.map(({ especialidad, objetivo, imagen, encuadre }, indice) => (
           <li key={especialidad}>
-            <button type="button" className="vitrina__opcion" aria-pressed={indice === actual} onClick={() => setActual(indice)}>
+            <button type="button" className="vitrina__opcion" aria-pressed={indice === actual} onClick={() => seleccionarObjetivo(indice)}>
               <img src={imagen} alt="" width={56} height={56} loading="lazy" decoding="async" style={{ objectPosition: encuadre }} />
               <span><span className="vitrina__opcion-especialidad">{especialidad}</span><span className="vitrina__opcion-objetivo">{objetivo}</span></span>
-              {indice === actual && automatica && <span className="vitrina__progreso" key={actual} onAnimationEnd={siguiente} aria-hidden="true" />}
+              {!ampliada && indice === actual && progreso}
             </button>
           </li>
         ))}

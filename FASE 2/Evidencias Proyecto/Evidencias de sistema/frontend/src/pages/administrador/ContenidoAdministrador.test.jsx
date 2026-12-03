@@ -1,8 +1,13 @@
-// Contenido del administrador (FS-HU-30): especialidades, alimentos y establecimientos.
+// Contenido del administrador (FS-HU-30): especialidades, alimentos y gimnasios (los establecimientos; solo gimnasios y
+// con ficha completa desde el 30-11-2026, SC-50).
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { llamadasA, renderizarApp, SESION, simularApi } from '../../tests/utilidades.jsx';
+
+// En jsdom no hay lienzo para achicar fotos: se simula la copia achicada que el navegador subiría.
+const { FOTO_ACHICADA } = vi.hoisted(() => ({ FOTO_ACHICADA: new Blob(['achicada'], { type: 'image/jpeg' }) }));
+vi.mock('./fichaGimnasio.js', async (importar) => ({ ...(await importar()), prepararFotoGimnasio: vi.fn(async () => FOTO_ACHICADA) }));
 
 const pagina = (resultados) => ({ resultados, total: resultados.length, pagina: 1, totalPaginas: 1 });
 const KINE = { id: 2, nombre: 'Kinesiología', activo: true, enUso: 3 };
@@ -86,20 +91,23 @@ describe('agregar y editar', () => {
     expect(cuerpoDe(envio)).toEqual({ nombre: 'Arroz blanco cocido', sinonimos: 'arroz', calorias: 130.5, proteinasG: 2.7, carbohidratosG: 28.2, grasasG: 0.3 });
   });
 
-  test('un establecimiento busca su ubicación con la comuna y la dirección y la guarda', async () => {
+  // Desde el 30-11-2026 (SC-50) el catálogo es de gimnasios: sin categoría y con la ficha completa.
+  test('un gimnasio busca su ubicación con la comuna y la dirección y la guarda, sin categoría', async () => {
     const fetch = simularApi({
       [`${RUTA}/establecimientos/ubicacion`]: { lat: -33.4569, lng: -70.5976, precision: 'exacta', encontrada: 'Avenida Irarrázaval 3000, Ñuñoa' },
       [`${RUTA}/establecimientos`]: (url, { method }) => (method === 'POST'
-        ? [201, { elemento: { id: 3, ...JSON.parse(fetch.mock.calls.at(-1)[1].body), activo: true, enUso: 0 } }]
+        ? [201, { elemento: { id: 3, ...JSON.parse(fetch.mock.calls.at(-1)[1].body), fotos: [], activo: true, enUso: 0 } }]
         : [200, pagina([])]),
     });
     renderizarApp('/admin/contenido');
-    await userEvent.click(await screen.findByRole('button', { name: 'Establecimientos' }));
-    expect(await screen.findByText('No hay establecimientos para estos filtros.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Agregar establecimiento/ }));
-    const formulario = screen.getByRole('form', { name: 'Agregar establecimiento' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Gimnasios' }));
+    expect(await screen.findByText('No hay gimnasios para estos filtros.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Agregar gimnasio/ }));
+    const formulario = screen.getByRole('form', { name: 'Agregar gimnasio' });
+    expect(within(formulario).queryByLabelText('Categoría')).not.toBeInTheDocument();
+    // Las fotos se suben cuando el gimnasio ya existe.
+    expect(within(formulario).getByText('Guarda el gimnasio para subir sus fotos.')).toBeInTheDocument();
     await userEvent.type(within(formulario).getByLabelText('Nombre'), 'Gimnasio Demo Ñuñoa');
-    await userEvent.selectOptions(within(formulario).getByLabelText('Categoría'), 'gimnasio');
     await userEvent.type(within(formulario).getByLabelText('Comuna'), 'Ñuñoa');
     await userEvent.type(within(formulario).getByLabelText('Dirección'), 'Av. Irarrázaval 3000');
     await userEvent.click(within(formulario).getByRole('button', { name: /Buscar la ubicación/ }));
@@ -109,8 +117,117 @@ describe('agregar y editar', () => {
     await userEvent.click(within(formulario).getByRole('button', { name: 'Guardar' }));
     expect(await screen.findByText('«Gimnasio Demo Ñuñoa» quedó agregado.')).toBeInTheDocument();
     expect(cuerpoDe(fetch.mock.calls.find((llamada) => metodoDe(llamada) === 'POST'))).toEqual({
-      nombre: 'Gimnasio Demo Ñuñoa', categoria: 'gimnasio', comuna: 'Ñuñoa', direccion: 'Av. Irarrázaval 3000', instagram: '', ubicacionLat: -33.4569, ubicacionLng: -70.5976,
+      nombre: 'Gimnasio Demo Ñuñoa', comuna: 'Ñuñoa', direccion: 'Av. Irarrázaval 3000', ubicacionLat: -33.4569, ubicacionLng: -70.5976,
+      descripcion: '', telefono: '', whatsapp: '', sitioWeb: '', instagram: '', facebook: '', tiktok: '',
+      horario: null, horarioNota: '', servicios: [], planes: [],
     });
+  });
+
+  test('la ficha del gimnasio guarda el contacto, el horario por día, los servicios y los planes', async () => {
+    const PACIFIC = {
+      id: 5, nombre: 'Gimnasio Pacific', comuna: 'San Antonio', direccion: 'Centenario 396', ubicacionLat: -33.577, ubicacionLng: -71.604,
+      instagram: 'pacific_sanantonio', descripcion: null, telefono: null, whatsapp: null, sitioWeb: null, facebook: null, tiktok: null,
+      horario: null, horarioNota: null, servicios: [], planes: [], fotos: [], activo: true, enUso: 0,
+    };
+    const fetch = simularApi({
+      [`${RUTA}/establecimientos`]: (url, { method }) => (method === 'PUT'
+        ? [200, { elemento: { ...PACIFIC, ...JSON.parse(fetch.mock.calls.at(-1)[1].body) } }]
+        : [200, pagina([PACIFIC])]),
+    });
+    renderizarApp('/admin/contenido');
+    await userEvent.click(await screen.findByRole('button', { name: 'Gimnasios' }));
+    const fila = (await screen.findByRole('heading', { name: 'Gimnasio Pacific' })).closest('li');
+    expect(fila).toHaveTextContent('San Antonio · Centenario 396 · sin horario · sin fotos');
+    await userEvent.click(within(fila).getByRole('button', { name: 'Editar Gimnasio Pacific' }));
+    const formulario = screen.getByRole('form', { name: 'Editar gimnasio' });
+
+    await userEvent.type(within(formulario).getByLabelText('Teléfono (opcional)'), '9 1234 5678');
+    await userEvent.type(within(formulario).getByLabelText('Sitio web (opcional)'), 'www.pacific.cl');
+    // El horario se informa a propósito: parte con uno típico que se revisa día por día.
+    await userEvent.click(within(formulario).getByRole('checkbox', { name: 'Informar el horario del gimnasio' }));
+    const viernes = within(formulario).getByRole('group', { name: 'Viernes' });
+    await userEvent.clear(within(viernes).getByLabelText('Viernes: cierra'));
+    await userEvent.type(within(viernes).getByLabelText('Viernes: cierra'), '01:00');
+    await userEvent.selectOptions(within(formulario).getByLabelText('Sábado: abierto, 24 horas o cerrado'), '24h');
+    await userEvent.type(within(formulario).getByLabelText('Nota del horario (opcional)'), 'Festivos cerrado');
+    await userEvent.click(within(formulario).getByRole('checkbox', { name: 'Piscina' }));
+    await userEvent.click(within(formulario).getByRole('checkbox', { name: 'Máquinas y pesas' }));
+    await userEvent.click(within(formulario).getByRole('button', { name: 'Agregar un plan' }));
+    await userEvent.type(within(formulario).getByLabelText('Plan 1: nombre'), 'Mensual');
+    await userEvent.type(within(formulario).getByLabelText('Plan 1: precio en pesos'), '25.000');
+    await userEvent.click(within(formulario).getByRole('button', { name: 'Guardar' }));
+
+    expect(await screen.findByText('«Gimnasio Pacific» quedó actualizado.')).toBeInTheDocument();
+    const envio = fetch.mock.calls.find((llamada) => metodoDe(llamada) === 'PUT');
+    expect(envio[0]).toBe(`${RUTA}/establecimientos/5`);
+    expect(cuerpoDe(envio)).toMatchObject({
+      telefono: '9 1234 5678', sitioWeb: 'www.pacific.cl', instagram: 'pacific_sanantonio',
+      horario: {
+        lun: { abre: '07:00', cierra: '22:00' }, mar: { abre: '07:00', cierra: '22:00' }, mie: { abre: '07:00', cierra: '22:00' },
+        jue: { abre: '07:00', cierra: '22:00' }, vie: { abre: '07:00', cierra: '01:00' }, sab: { todoElDia: true }, dom: null,
+      },
+      horarioNota: 'Festivos cerrado',
+      servicios: ['piscina', 'musculacion'],
+      planes: [{ nombre: 'Mensual', precio: 25000, detalle: null }],
+    });
+  }, 15000); // Escribe muchos campos: con toda la suite en paralelo puede pasar de los 5 s por defecto.
+
+  test('un error de la API en el horario o los planes se muestra en su sección', async () => {
+    const PACIFIC = { id: 5, nombre: 'Gimnasio Pacific', comuna: 'San Antonio', direccion: 'Centenario 396', ubicacionLat: -33.577, ubicacionLng: -71.604, servicios: [], planes: [], fotos: [], activo: true, enUso: 0 };
+    simularApi({
+      [`${RUTA}/establecimientos`]: (url, { method }) => (method === 'PUT'
+        ? [400, { error: 'Revisa los datos', detalles: { planes: 'Escribe el precio del plan 1 en pesos, sin puntos ni decimales (hasta 2.000.000)' } }]
+        : [200, pagina([PACIFIC])]),
+    });
+    renderizarApp('/admin/contenido');
+    await userEvent.click(await screen.findByRole('button', { name: 'Gimnasios' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar Gimnasio Pacific' }));
+    const formulario = screen.getByRole('form', { name: 'Editar gimnasio' });
+    await userEvent.click(within(formulario).getByRole('button', { name: 'Agregar un plan' }));
+    await userEvent.type(within(formulario).getByLabelText('Plan 1: nombre'), 'Mensual');
+    await userEvent.click(within(formulario).getByRole('button', { name: 'Guardar' }));
+    const planes = within(formulario).getByRole('group', { name: 'Planes y precios' });
+    expect(await within(planes).findByText('Escribe el precio del plan 1 en pesos, sin puntos ni decimales (hasta 2.000.000)')).toBeInTheDocument();
+  });
+
+  test('las fotos del gimnasio se suben achicadas, se elige la portada y se quitan', async () => {
+    const PACIFIC = {
+      id: 5, nombre: 'Gimnasio Pacific', comuna: 'San Antonio', direccion: 'Centenario 396', ubicacionLat: -33.577, ubicacionLng: -71.604,
+      servicios: [], planes: [], fotos: [{ id: 41, url: '/api/establecimientos/fotos/41' }], activo: true, enUso: 0,
+    };
+    const DOS = [{ id: 41, url: '/api/establecimientos/fotos/41' }, { id: 42, url: '/api/establecimientos/fotos/42' }];
+    const fetch = simularApi({
+      [`${RUTA}/establecimientos`]: pagina([PACIFIC]),
+      [`${RUTA}/establecimientos/5/fotos`]: (url, { method }) => {
+        if (method === 'POST') return [201, { fotos: DOS }];
+        if (method === 'PUT') return [200, { fotos: [DOS[1], DOS[0]] }];
+        return [200, { fotos: [DOS[1]] }];
+      },
+    });
+    renderizarApp('/admin/contenido');
+    await userEvent.click(await screen.findByRole('button', { name: 'Gimnasios' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar Gimnasio Pacific' }));
+    const fotos = within(screen.getByRole('form', { name: 'Editar gimnasio' })).getByRole('group', { name: 'Fotos (1 de 6)' });
+    expect(within(fotos).getByRole('img', { name: 'Foto 1 (portada)' })).toHaveAttribute('src', '/api/establecimientos/fotos/41');
+
+    await userEvent.upload(within(fotos).getByLabelText(/Subir fotos/), new File(['foto'], 'sala.jpg', { type: 'image/jpeg' }));
+    expect(await within(fotos).findByText('Foto agregada.')).toBeInTheDocument();
+    const subida = fetch.mock.calls.find((llamada) => metodoDe(llamada) === 'POST');
+    expect(subida[0]).toBe(`${RUTA}/establecimientos/5/fotos`);
+    // Lo que se sube es la copia achicada en el navegador, como la imagen misma.
+    expect(subida[1].body).toBe(FOTO_ACHICADA);
+    expect(subida[1].headers['Content-Type']).toBe('application/octet-stream');
+
+    const grupo = screen.getByRole('group', { name: 'Fotos (2 de 6)' });
+    await userEvent.click(within(grupo).getByRole('button', { name: 'Usar de portada' }));
+    expect(await within(grupo).findByText('Portada actualizada.')).toBeInTheDocument();
+    expect(cuerpoDe(fetch.mock.calls.find((llamada) => metodoDe(llamada) === 'PUT'))).toEqual({ ids: [42, 41] });
+    expect(within(grupo).getByRole('img', { name: 'Foto 1 (portada)' })).toHaveAttribute('src', '/api/establecimientos/fotos/42');
+
+    await userEvent.click(within(grupo).getByRole('button', { name: 'Quitar la foto 2' }));
+    expect(await screen.findByText('Foto quitada.')).toBeInTheDocument();
+    expect(fetch.mock.calls.find((llamada) => metodoDe(llamada) === 'DELETE')[0]).toBe(`${RUTA}/establecimientos/5/fotos/41`);
+    expect(screen.getByRole('group', { name: 'Fotos (1 de 6)' })).toBeInTheDocument();
   });
 });
 

@@ -13,6 +13,8 @@ const prisma = require('../models/prisma');
 const google = require('./google.service');
 const avisos = require('./aviso.service');
 const documentos = require('./documento.service');
+// SC-49: «Mis documentos» y los documentos enviados por el chat también se borran con la cuenta.
+const documentosUsuario = require('./documentoUsuario.service');
 const { ahoraChile, esFuturo } = require('./agenda.service');
 const ErrorHttp = require('../utils/ErrorHttp');
 
@@ -51,8 +53,10 @@ const conProfesional = (fila) => {
 const mensajesDeChat = (mensajes, usuarioId, otro) =>
   mensajes.map((m) => ({
     autor: m.autorId === usuarioId ? 'Tú' : otro, texto: m.texto, leido: m.leido, fecha: m.fechaCreacion,
-    // Un plan enviado por el chat (SC-46): el plan tal como llegó y cuándo se guardó.
-    ...(m.adjunto ? { planEnviado: { tipo: m.adjunto.tipo, plan: m.adjunto.plan, guardadoEn: m.guardadoEn } } : {}),
+    // Un plan enviado por el chat (SC-46): el plan tal como llegó y cuándo se guardó. Un documento (SC-49): su nombre y tipo.
+    ...(m.adjunto?.tipo === 'documento'
+      ? { documentoEnviado: { titulo: m.adjunto.documento?.titulo, tipo: m.adjunto.documento?.tipoDocumento, archivo: m.adjunto.documento?.nombre, guardadoEn: m.guardadoEn } }
+      : m.adjunto ? { planEnviado: { tipo: m.adjunto.tipo, plan: m.adjunto.plan, guardadoEn: m.guardadoEn } } : {}),
   }));
 
 async function exportar(usuarioId) {
@@ -62,6 +66,8 @@ async function exportar(usuarioId) {
       rol: true, datosCuenta: true, perfil: true, informacionSalud: true, usoAsistente: true,
       favoritos: { include: { profesional: PROFESIONAL } },
       resenas: { include: { profesional: PROFESIONAL }, orderBy: { id: 'asc' } },
+      // Revisión del PO del 01-12-2026: también las reseñas de gimnasios.
+      resenasGimnasio: { include: { establecimiento: { select: { nombre: true } } }, orderBy: { id: 'asc' } },
       reservas: { include: { disponibilidad: { include: { profesional: PROFESIONAL } } }, orderBy: { id: 'asc' } },
       listaEspera: { include: { profesional: PROFESIONAL } },
       chats: { include: { profesional: PROFESIONAL, mensajes: { orderBy: { id: 'asc' } } } },
@@ -75,6 +81,9 @@ async function exportar(usuarioId) {
       planesComida: { include: { items: { orderBy: [{ dia: 'asc' }, { orden: 'asc' }] } }, orderBy: { id: 'asc' } },
       permisosCompartir: { include: { profesional: PROFESIONAL } },
       accesosCompartidos: { include: { profesional: PROFESIONAL }, orderBy: { fecha: 'asc' } },
+      // SC-49: medidas caseras propias y «Mis documentos» (sin el archivo; se descargan desde la aplicación).
+      porciones: { include: { alimento: { select: { nombre: true } } }, orderBy: { id: 'asc' } },
+      documentos: { include: { profesional: PROFESIONAL }, orderBy: { id: 'asc' } },
       profesional: {
         include: {
           documentos: { select: { tipo: true, nombre: true, mime: true, tamano: true, fechaCreacion: true } },
@@ -113,6 +122,8 @@ async function exportar(usuarioId) {
     metasDePeso: u.metasPeso,
     pesajes: u.registrosPeso,
     planesDeComidas: u.planesComida,
+    medidasPropias: u.porciones.map(({ alimento, ...r }) => ({ ...r, alimento: alimento.nombre })),
+    misDocumentos: u.documentos.map(({ mime, tamano, ...d }) => ({ ...conProfesional(d), formato: mime, tamanoBytes: tamano })),
     progresoCompartido: u.permisosCompartir.map(conProfesional),
     registroDeAccesos: u.accesosCompartidos.map(conProfesional),
     asistente: {
@@ -128,6 +139,9 @@ async function exportar(usuarioId) {
     },
     favoritos: u.favoritos.map(conProfesional),
     resenasEscritas: u.resenas.map(conProfesional),
+    resenasDeGimnasios: u.resenasGimnasio.map((r) => ({
+      gimnasio: r.establecimiento.nombre, puntaje: r.puntaje, comentario: r.comentario, fechaCreacion: r.fechaCreacion, fechaActualizacion: r.fechaActualizacion,
+    })),
     citas: u.reservas.map(({ disponibilidad: d, ...r }) => ({
       ...r, fecha: d.fecha, horaInicio: d.horaInicio, horaFin: d.horaFin,
       profesional: { nombre: d.profesional.usuario.nombre, especialidad: d.profesional.especialidad },
@@ -197,8 +211,18 @@ async function eliminar(usuarioId, datos, reloj = new Date()) {
       });
     }
 
+    // SC-49: archivos de «Mis documentos» y de los documentos enviados en sus chats, para borrarlos después de guardar.
+    const clavesDocumentos = (await tx.documentoUsuario.findMany({ where: { usuarioId }, select: { clave: true } })).map((d) => d.clave);
+    const mensajesConAdjunto = await tx.mensajeCita.findMany({
+      where: { adjunto: { not: Prisma.DbNull }, chat: { OR: [{ usuarioId }, ...(profesionalId ? [{ profesionalId }] : [])] } },
+      select: { adjunto: true },
+    });
+    clavesDocumentos.push(...mensajesConAdjunto.filter((m) => m.adjunto?.tipo === 'documento').map((m) => m.adjunto.documento?.clave).filter(Boolean));
+
     // Datos personales de la cuenta (el orden respeta las llaves foráneas).
     const donde = { where: { usuarioId } };
+    await tx.documentoUsuario.deleteMany(donde);
+    await tx.porcionUsuario.deleteMany(donde);
     await tx.planAlimentacion.deleteMany(donde);
     await tx.planPersonalizado.deleteMany(donde);
     await tx.metaPeso.deleteMany(donde);
@@ -252,7 +276,7 @@ async function eliminar(usuarioId, datos, reloj = new Date()) {
         recordatoriosCitas: false, avisosMensajesCorreo: false, ultimoAvisoMensajes: null, permisoPerfilIa: null, permisoPerfilIaFecha: null,
       },
     });
-    return { futuras, claves };
+    return { futuras, claves, clavesDocumentos };
   });
 
   // Después de guardar: avisos de las citas canceladas, horas liberadas y archivos de verificación.
@@ -261,6 +285,7 @@ async function eliminar(usuarioId, datos, reloj = new Date()) {
     for (const id of new Set(resultado.futuras.map((r) => r.disponibilidad.profesionalId))) avisos.avisarHoraLiberada(id);
   }
   await documentos.eliminarArchivos(resultado.claves);
+  await documentosUsuario.eliminarArchivos(resultado.clavesDocumentos ?? []);
   return { citasCanceladas: resultado.futuras.length };
 }
 

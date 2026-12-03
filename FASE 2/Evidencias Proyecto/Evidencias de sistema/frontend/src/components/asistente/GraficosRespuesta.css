@@ -1,0 +1,27 @@
+/* Gráficos en la respuesta del asistente del administrador (revisión del PO del 02-12-2026). La burbuja con gráficos usa
+   todo el ancho de la conversación; los gráficos se adaptan a ese ancho (container queries de Graficos.css). */
+.burbuja:has(.graficos-ia) { width: 100%; max-width: min(46rem, 100%); }
+.burbuja:has(.graficos-ia) .burbuja__cuerpo { flex: 1; min-width: 0; }
+.graficos-ia {
+  container-type: inline-size;
+  /* El detalle oculto de la última columna no debe ensanchar la conversación en el celular. */
+  overflow-x: clip;
+  display: grid; gap: 0.9rem; min-width: 0; margin-top: 0.2rem; padding: 0.9rem 1rem 1rem;
+  border-radius: var(--radio-control); border: 1px solid var(--color-borde); background: var(--color-superficie);
+}
+.graficos-ia__cabecera { display: grid; gap: 0.1rem; }
+.burbuja__cuerpo .graficos-ia h3 { margin: 0; font-size: 0.98rem; color: var(--color-primario-oscuro); }
+.burbuja__cuerpo .graficos-ia__cabecera p { margin: 0; font-size: 0.78rem; white-space: normal; color: var(--color-texto-secundario); }
+.graficos-ia__cifras { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+/* En una cuadrícula que se acomoda sola, cada cifra lleva su propio borde superior e izquierdo, sin duplicar el del marco. */
+.graficos-ia__cifras > .cifra-reporte:nth-child(n) { border: 0; box-shadow: -1px -1px 0 var(--color-borde); }
+.graficos-ia__cifras { overflow: hidden; }
+.graficos-ia__cifras .cifra-reporte { padding: 0.75rem 0.85rem; }
+.graficos-ia__cifras .cifra-reporte strong { font-size: 1.3rem; }
+.graficos-ia__grafico { display: grid; gap: 0.5rem; min-width: 0; }
+.burbuja__cuerpo .graficos-ia h4 { margin: 0; font-size: 0.86rem; font-weight: 600; color: var(--color-texto); }
+.graficos-ia .barras__fila { grid-template-columns: 8.5rem minmax(0, 1fr) minmax(2rem, auto); }
+.graficos-ia__enlace { justify-self: start; display: inline-flex; align-items: center; gap: 0.3rem; }
+@container (max-width: 29.99rem) {
+  .graficos-ia .barras__fila { grid-template-columns: 6.25rem minmax(0, 1fr) minmax(1.75rem, auto); }
+}

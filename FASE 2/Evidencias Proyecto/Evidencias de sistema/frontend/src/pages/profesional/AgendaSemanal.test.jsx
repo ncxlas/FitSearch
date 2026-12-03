@@ -87,6 +87,39 @@ describe('semana', () => {
 });
 
 describe('publicar y bloquear', () => {
+  // Revisión del PO del 02-12-2026: el asistente lleva directo a «Publicar horarios» o «Bloquear fechas».
+  test('con ?panel=publicar o ?panel=bloquear abre ese panel', async () => {
+    simularApi({ '/api/agenda/semana': SEMANA });
+    renderizarApp('/profesional/agenda?panel=publicar');
+    expect(await screen.findByRole('region', { name: 'Publicar horarios' })).toBeInTheDocument();
+  });
+  test('con ?panel=bloquear abre «Bloquear fechas»', async () => {
+    simularApi({ '/api/agenda/semana': SEMANA });
+    renderizarApp('/profesional/agenda?panel=bloquear');
+    expect(await screen.findByRole('region', { name: 'Bloquear fechas' })).toBeInTheDocument();
+  });
+
+  // Revisión del PO del 02-12-2026: no hay horarios después de las 21:00 y la semana no llega a «24:00».
+  test('la semana termina a las 21:00, avisa los horarios antiguos más tarde y no deja publicar después de esa hora', async () => {
+    const tardio = { id: 13, fecha: '2099-10-15', horaInicio: '22:22', horaFin: '23:52', pasado: false, bloqueado: false, estado: 'libre', reserva: null };
+    const fetch = simularApi({ '/api/agenda/semana': { ...SEMANA, horarios: [...SEMANA.horarios, tardio] } });
+    renderizarApp('/profesional/agenda');
+    expect(await screen.findByRole('note')).toHaveTextContent('Tienes 1 horario que termina después de las 21:00, publicado antes de este límite. Ya no se ofrece para reservar.');
+    const horas = [...document.querySelectorAll('.semana__horas span')].map((s) => s.textContent);
+    expect(horas.at(-1)).toBe('21:00');
+    expect(horas).not.toContain('24:00');
+    expect(screen.queryByRole('button', { name: /22:22 a 23:52/ })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Publicar horarios' }));
+    const panel = screen.getByRole('region', { name: 'Publicar horarios' });
+    expect(within(panel).getByLabelText('Hasta')).toHaveAttribute('max', '21:00');
+    fireEvent.change(within(panel).getByLabelText('Día'), { target: { value: '2099-10-15' } });
+    fireEvent.change(within(panel).getByLabelText('Desde'), { target: { value: '20:00' } });
+    fireEvent.change(within(panel).getByLabelText('Hasta'), { target: { value: '21:30' } });
+    expect(await within(panel).findByText('Los horarios pueden terminar como máximo a las 21:00.')).toBeInTheDocument();
+    expect(llamadasA(fetch, '/api/disponibilidades')).toHaveLength(0);
+  });
+
   test('publica varios bloques de una vez y muestra cuántos y cuáles antes de enviar', async () => {
     const fetch = simularApi({
       '/api/agenda/semana': SEMANA,
@@ -108,7 +141,7 @@ describe('publicar y bloquear', () => {
 
     expect(await screen.findByText(/Publicaste 2 horarios el jueves 15 de octubre\. 1 horario con cruce: 10:30–11:15/)).toBeInTheDocument();
     expect(JSON.parse(llamadasA(fetch, '/api/disponibilidades/serie')[0][1].body))
-      .toEqual({ fecha: '2099-10-15', horaInicio: '09:00', horaFin: '11:30', duracion: 45 });
+      .toEqual({ fecha: '2099-10-15', horaInicio: '09:00', horaFin: '11:30', duracion: 45, ubicacionId: null });
   });
 
   test('un solo bloque va a /disponibilidades y un rango sin bloque completo no se envía', async () => {
@@ -123,7 +156,7 @@ describe('publicar y bloquear', () => {
     fireEvent.change(within(panel).getByLabelText('Hasta'), { target: { value: '13:00' } });
     await userEvent.click(within(panel).getByRole('button', { name: 'Publicar horario' }));
     const post = llamadasA(fetch, '/api/disponibilidades').find(([, o]) => o.method === 'POST');
-    expect(JSON.parse(post[1].body)).toEqual({ fecha: '2099-10-12', horaInicio: '12:00', horaFin: '13:00' });
+    expect(JSON.parse(post[1].body)).toEqual({ fecha: '2099-10-12', horaInicio: '12:00', horaFin: '13:00', ubicacionId: null });
   });
 
   test('avisa de cruces, horas pasadas y días bloqueados antes de publicar', async () => {
@@ -360,7 +393,9 @@ describe('estados, pestañas y reservas del día', () => {
 
     // Una casilla vacía del jueves 15 abre «Publicar horarios» y queda marcada en el calendario, siguiendo al formulario.
     const jueves = document.querySelectorAll('.semana__columna')[3];
-    fireEvent.click(jueves, { clientY: 100 });
+    // Al medio de la franja de las 9:00 (la semana parte a las 8:00), según el alto de cada hora en esta pantalla.
+    const altoHora = parseFloat(document.querySelector('.semana').style.getPropertyValue('--alto-hora'));
+    fireEvent.click(jueves, { clientY: 12 + altoHora * 1.25 });
     const panel = screen.getByRole('region', { name: 'Publicar horarios' });
     expect(within(panel).getByLabelText('Día')).toHaveValue('2099-10-15');
     expect(jueves.querySelector('.horario--nuevo')).toHaveTextContent('09:00Nuevo horario');
@@ -385,5 +420,59 @@ describe('estados, pestañas y reservas del día', () => {
     await userEvent.click(within(dias).getByRole('button', { name: /miércoles 14 de octubre/ }));
     expect(screen.queryByRole('region', { name: 'martes 13 de octubre' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Bruno Díaz, confirmada/ })).toBeInTheDocument();
+  });
+});
+
+// SC-49 (feedback de usuaria): con varios lugares de atención, al publicar se elige el lugar y el detalle de cada horario
+// dice en cuál es.
+describe('varios lugares de atención', () => {
+  const LUGARES = [
+    { id: null, nombre: 'Lugar principal', comuna: 'Melipilla', direccion: 'Ortúzar 450' },
+    { id: 8, nombre: 'Consulta San Antonio', comuna: 'San Antonio', direccion: 'Av. Barros Luco 1500' },
+  ];
+  // Revisión del 28-11-2026: el lugar ya no parte en el principal (las horas de juanito quedaban todas ahí sin querer):
+  // hay que elegirlo, y el resumen dice dónde quedarán.
+  test('pide elegir dónde se atenderán las horas y publica en el lugar elegido', async () => {
+    const fetch = simularApi({ '/api/agenda/semana': { ...SEMANA, lugares: LUGARES }, '/api/disponibilidades': (_u, o) => (o.method === 'POST' ? [201, { horario: {} }] : [200, { horarios: [] }]) });
+    renderizarApp('/profesional/agenda');
+    await userEvent.click(await screen.findByRole('button', { name: 'Publicar horarios' }));
+    const panel = screen.getByRole('region', { name: 'Publicar horarios' });
+    // La semana se vuelve a pedir al abrir el panel: las opciones aparecen cuando llega.
+    const lugares = await within(panel).findByRole('group', { name: '¿Dónde atenderás estas horas?' });
+    expect(within(lugares).getAllByRole('radio').every((r) => !r.checked)).toBe(true);
+    await userEvent.click(within(panel).getByRole('checkbox', { name: 'Dividir en varios bloques' }));
+    fireEvent.change(within(panel).getByLabelText('Desde'), { target: { value: '12:00' } });
+    fireEvent.change(within(panel).getByLabelText('Hasta'), { target: { value: '13:00' } });
+    expect(within(panel).getByRole('button', { name: 'Publicar horario' })).toBeDisabled();
+    expect(within(panel).getByText('Elige arriba dónde atenderás estas horas.')).toBeInTheDocument();
+    await userEvent.click(within(lugares).getByRole('radio', { name: /Consulta San Antonio/ }));
+    expect(within(panel).getByText(/para publicar en Consulta San Antonio/)).toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole('button', { name: 'Publicar horario' }));
+    const post = llamadasA(fetch, '/api/disponibilidades').find(([, o]) => o.method === 'POST');
+    expect(JSON.parse(post[1].body)).toMatchObject({ ubicacionId: 8 });
+  });
+
+  test('sin otros lugares no pide elegir lugar', async () => {
+    simularApi({ '/api/agenda/semana': SEMANA });
+    renderizarApp('/profesional/agenda');
+    await userEvent.click(await screen.findByRole('button', { name: 'Publicar horarios' }));
+    expect(within(screen.getByRole('region', { name: 'Publicar horarios' })).queryByRole('group', { name: '¿Dónde atenderás estas horas?' })).not.toBeInTheDocument();
+  });
+
+  test('el calendario se filtra por lugar, cada horario dice su lugar y uno libre se puede pasar a otro lugar', async () => {
+    const libre = { ...SEMANA.horarios.find((h) => !h.reserva && !h.pasado && !h.conHistorial) };
+    const semana = { ...SEMANA, lugares: LUGARES, horarios: [{ ...libre, ubicacionId: null }, { ...libre, id: 990, horaInicio: '18:00', horaFin: '19:00', ubicacionId: 8 }] };
+    const fetch = simularApi({ '/api/agenda/semana': semana, '/api/disponibilidades': (_u, o) => (o.method === 'PUT' ? [200, { horario: {} }] : [200, { horarios: [] }]) });
+    renderizarApp('/profesional/agenda');
+    const filtro = await screen.findByRole('group', { name: 'Ver los horarios de' });
+    expect(screen.getAllByRole('button', { name: /en Consulta San Antonio/ }).length).toBeGreaterThan(0);
+    await userEvent.click(within(filtro).getByRole('button', { name: /Consulta San Antonio/ }));
+    expect(screen.queryAllByRole('button', { name: /en Lugar principal/ })).toHaveLength(0);
+    await userEvent.click(within(filtro).getByRole('button', { name: 'Todos los lugares' }));
+    await userEvent.click(screen.getAllByRole('button', { name: /en Lugar principal/ })[0]);
+    await userEvent.selectOptions(await screen.findByLabelText('Pasar este horario a otro lugar'), '8');
+    await userEvent.click(screen.getByRole('button', { name: 'Mover' }));
+    const put = llamadasA(fetch, `/api/disponibilidades/${libre.id}`).find(([, o]) => o.method === 'PUT');
+    expect(JSON.parse(put[1].body)).toEqual({ fecha: libre.fecha, horaInicio: libre.horaInicio, horaFin: libre.horaFin, ubicacionId: 8 });
   });
 });

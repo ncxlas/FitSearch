@@ -59,26 +59,21 @@ describe('Resumen de macronutrientes en el inicio', () => {
 });
 
 describe('Inicio con datos', () => {
-  test('muestra el hero, los accesos rápidos, el objetivo, la meta de calorías y los profesionales destacados de la API', async () => {
+  test('muestra el hero, la meta de calorías y los profesionales destacados de la API, sin accesos rápidos', async () => {
     const fetch = simular();
     renderizarApp('/inicio');
 
     expect(screen.getByRole('heading', { level: 1, name: /¿Cómo quieres cuidarte hoy\?/ })).toBeInTheDocument();
-    const accesos = screen.getByRole('heading', { name: 'Tus accesos rápidos' }).closest('section');
-    for (const [nombre, ruta] of [['Profesionales', '/profesionales'], ['Centros de salud', '/centros-salud'], ['Gimnasios', '/gimnasios'], ['Mis citas', '/citas'], ['Asistente IA', '/asistente'], ['Comidas', '/comidas']]) {
-      expect(within(accesos).getByRole('link', { name: new RegExp(`^${nombre}`) })).toHaveAttribute('href', ruta);
-    }
-    // Farmacias salió del alcance (decisión del PO del 05-10-2026). Desde FS-HU-25, Centros de salud y Gimnasios
-    // también están disponibles, así que ningún acceso dice «Próximamente».
-    expect(within(accesos).queryByRole('link', { name: /Farmacias/ })).not.toBeInTheDocument();
-    expect(within(accesos).getAllByRole('link')).toHaveLength(6);
-    expect(within(accesos).queryByText('Próximamente')).not.toBeInTheDocument();
+    // Los accesos rápidos se quitaron en celular y en escritorio (revisión del PO del 01-12-2026): las secciones ya
+    // están en el menú lateral y en la barra inferior.
+    expect(screen.queryByRole('heading', { name: 'Tus accesos rápidos' })).not.toBeInTheDocument();
+    expect(document.querySelector('.accesos-rapidos')).not.toBeInTheDocument();
+    // Bajo el buscador del banner, los accesos «Consultar / Confirmar / Anular hora» (SC-49).
+    expect(within(screen.getByRole('navigation', { name: 'Tus horas' })).getAllByRole('link')).toHaveLength(3);
 
-    expect(await screen.findByText('Bajar de peso')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Ver detalle de objetivos/ })).toHaveAttribute('href', '/perfil');
-    const objetivo = screen.getByRole('heading', { name: /Tu objetivo actual/ }).closest('section');
-    expect(within(objetivo).getByRole('link', { name: 'Comidas' })).toHaveAttribute('href', '/comidas');
-    const progreso = screen.getByRole('heading', { name: 'Tu progreso' }).closest('section');
+    // «Tu objetivo actual» se quitó (revisión del PO del 28-11-2026): el panel tiene las citas y el progreso.
+    const progreso = (await screen.findByRole('heading', { name: 'Tu progreso' })).closest('section');
+    expect(screen.queryByRole('heading', { name: /Tu objetivo actual/ })).not.toBeInTheDocument();
     // Calorías registradas hoy en Comidas frente a la meta estimada con el perfil.
     await waitFor(() => expect(progreso).toHaveTextContent('1.420 / 2.556 kcal'));
     expect(within(progreso).getByRole('link', { name: 'Registrar comida' })).toHaveAttribute('href', '/comidas');
@@ -90,23 +85,22 @@ describe('Inicio con datos', () => {
 
     expect(await screen.findByRole('heading', { name: 'Matías Demo' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Calificación 4,8 de 5, 4 reseñas' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Ver todos/ })).toHaveAttribute('href', '/profesionales');
-    expect(parametrosDe(llamadasA(fetch, '/api/profesionales?')[0][0])).toEqual({ orden: 'destacados', limite: '4' });
+    expect(screen.getByRole('link', { name: /^Ver todos$/ })).toHaveAttribute('href', '/profesionales');
+    expect(parametrosDe(llamadasA(fetch, '/api/profesionales?')[0][0])).toEqual({ orden: 'destacados', limite: '8' });
   });
 
 
-  // En celular (bajo 40rem) estas tres listas se deslizan como carrusel; el CSS decide el ancho (11-11-2026).
-  test('los accesos rápidos, las especialidades y los destacados son carruseles en celular, sin perder ningún enlace', async () => {
+  // En celular (bajo 40rem) estas dos listas se deslizan como carrusel; el CSS decide el ancho (11-11-2026).
+  test('las especialidades y los destacados son carruseles en celular, sin perder ningún enlace', async () => {
     simular();
     renderizarApp('/inicio');
     const destacadosSeccion = (await screen.findByRole('heading', { name: 'Profesionales destacados' })).closest('section');
     await within(destacadosSeccion).findByText('Matías Demo');
-    const accesos = screen.getByRole('heading', { name: 'Tus accesos rápidos' }).closest('section').querySelector('ul');
     const especialidades = screen.getByRole('heading', { name: 'Encuentra a tu profesional' }).closest('section').querySelector('.especialidades');
     const destacados = destacadosSeccion.querySelector('.inicio__lista-destacados');
-    for (const lista of [accesos, especialidades, destacados]) expect(lista).toHaveClass('carrusel-movil');
-    expect(within(accesos).getAllByRole('link')).toHaveLength(6);
-    expect(within(especialidades).getAllByRole('link')).toHaveLength(3);
+    for (const lista of [especialidades, destacados]) expect(lista).toHaveClass('carrusel-movil');
+    // SC-49: cada especialidad del catálogo puede abrir su explicación.
+    expect(within(especialidades).getAllByRole('button', { expanded: false })).toHaveLength(5);
   });
 
   // Flechas de los carruseles (11-11-2026): cada una aparece solo si hay más tarjetas hacia su lado y mueve la fila.
@@ -121,29 +115,69 @@ describe('Inicio con datos', () => {
     expect(atras).toBeDisabled();
     expect(adelante).toBeDisabled();
 
-    Object.defineProperties(fila, { clientWidth: { value: 300, configurable: true }, scrollWidth: { value: 900, configurable: true } });
+    Object.defineProperties(fila, { clientWidth: { value: 300, configurable: true }, scrollWidth: { value: 923, configurable: true } });
+    vi.spyOn(fila, 'getBoundingClientRect').mockReturnValue({ left: 0, right: 300 });
+    [...fila.children].forEach((tarjeta, indice) => {
+      vi.spyOn(tarjeta, 'getBoundingClientRect').mockImplementation(() => {
+        const left = indice * 187 - fila.scrollLeft;
+        return { left, right: left + 175, width: 175 };
+      });
+    });
     fila.scrollBy = vi.fn();
     fireEvent.scroll(fila);
     await waitFor(() => expect(adelante).toBeEnabled());
     expect(atras).toBeDisabled();
     await userEvent.click(adelante);
-    expect(fila.scrollBy).toHaveBeenCalledWith({ left: 240, behavior: 'smooth' });
+    expect(fila.scrollBy).toHaveBeenCalledWith({ left: 187, behavior: 'smooth' });
 
     // Al final de la fila se apaga la flecha de avanzar y queda la de volver.
-    fila.scrollLeft = 600;
+    fila.scrollLeft = 623;
     fireEvent.scroll(fila);
     await waitFor(() => expect(adelante).toBeDisabled());
     expect(atras).toBeEnabled();
     await userEvent.click(atras);
-    expect(fila.scrollBy).toHaveBeenLastCalledWith({ left: -240, behavior: 'smooth' });
+    expect(fila.scrollBy).toHaveBeenLastCalledWith({ left: -62, behavior: 'smooth' });
+
+    // Tocar una tarjeta parcialmente visible la alinea en la fila y abre su propio detalle.
+    fila.scrollLeft = 0;
+    fila.scrollBy.mockClear();
+    const kinesio = within(fila).getByRole('button', { name: 'Kinesiología' });
+    await userEvent.click(kinesio);
+    expect(fila.scrollBy).toHaveBeenCalledTimes(1);
+    expect(fila.scrollBy).toHaveBeenCalledWith({ left: 187, behavior: 'smooth' });
+    expect(kinesio.closest('article')).toContainElement(within(fila).getByRole('region', { name: 'Kinesiología' }));
   });
 
-  test('la tarjeta de especialidad abre el directorio con el filtro elegido', async () => {
+  test('la tarjeta muestra y cierra su explicación dentro del carrusel y enlaza al directorio (SC-49)', async () => {
     const fetch = simular({ extra: {
       '/api/profesionales/filtros': { especialidades: ['Kinesiología'], comunas: [] },
     } });
     renderizarApp('/inicio');
-    await userEvent.click(screen.getByRole('link', { name: 'Explorar Kinesiología' }));
+    // Las cinco especialidades del catálogo tienen su tarjeta.
+    for (const nombre of ['Nutrición', 'Kinesiología', 'Entrenamiento personal', 'Medicina deportiva', 'Psicología deportiva']) {
+      expect(screen.getByRole('button', { name: nombre })).toHaveAttribute('aria-expanded', 'false');
+    }
+    const tarjeta = screen.getByRole('button', { name: 'Kinesiología' });
+    await userEvent.click(tarjeta);
+    expect(tarjeta).toHaveAttribute('aria-expanded', 'true');
+    const dentro = within(tarjeta.closest('article'));
+    expect(dentro.getByText(/El kinesiólogo evalúa cómo te mueves/)).toBeVisible();
+    const ampliar = dentro.getByText('Cuándo consultar y qué esperar', { selector: 'summary' });
+    expect(ampliar.closest('details')).not.toHaveAttribute('open');
+    await userEvent.click(ampliar);
+    expect(dentro.getByText('Te estás recuperando de una cirugía o de una fractura.')).toBeVisible();
+    await userEvent.click(dentro.getByRole('button', { name: 'Cerrar la explicación de Kinesiología' }));
+    expect(tarjeta).toHaveAttribute('aria-expanded', 'false');
+    expect(tarjeta).toHaveFocus();
+    // Se abre una a la vez y Escape la cierra.
+    await userEvent.click(tarjeta);
+    await userEvent.click(screen.getByRole('button', { name: 'Nutrición' }));
+    expect(tarjeta).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Nutrición' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Nutrición' })).toHaveFocus();
+    await userEvent.click(tarjeta);
+    await userEvent.click(screen.getByRole('link', { name: /Ver profesionales de Kinesiología/ }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Profesionales' })).toBeInTheDocument();
     await waitFor(() => expect(llamadasA(fetch, '/api/profesionales?').some(([url]) => parametrosDe(url).especialidad === 'Kinesiología')).toBe(true));
   });
@@ -156,14 +190,32 @@ describe('Inicio con datos', () => {
     expect(within(citas).getByRole('link', { name: 'Ver todas' })).toHaveAttribute('href', '/citas');
   });
 
-  // Buscador general (SC-23): recorre la aplicación; buscar en profesionales queda como última sugerencia.
-  const buscador = () => screen.getByRole('combobox', { name: '¿Qué necesitas hoy?' });
+  // Buscador general (SC-23): recorre la aplicación. SC-49: se llama «Buscar en FitSearch»; buscar en profesionales y
+  // preguntarle al asistente IA quedan como las dos últimas sugerencias.
+  const buscador = () => screen.getByRole('combobox', { name: 'Buscar en FitSearch' });
   const menuLateral = () => screen.getByRole('navigation', { name: 'Menú principal' });
+
+  // SC-49 (feedback de usuaria): con el campo vacío ofrece ideas, responde con los datos propios y el asistente va aparte.
+  test('con el campo vacío ofrece ideas; una idea se escribe en el buscador y responde con la próxima cita', async () => {
+    simular({ extra: { '/api/reservas': { reservas: [{
+      id: 4, estado: 'confirmada', mensaje: 'Control', horario: { id: 2, fecha: '2099-10-15', horaInicio: '09:00', horaFin: '10:00' },
+      usuario: { id: 1, nombre: 'Ana' }, profesional: { id: 3, nombre: 'Camila Rojas' },
+    }] } } });
+    renderizarApp('/inicio');
+    await userEvent.click(buscador());
+    expect(screen.getByRole('listbox', { name: 'Ideas para buscar' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('option', { name: 'mi próxima cita' }));
+    expect(buscador()).toHaveValue('mi próxima cita');
+    expect(await screen.findByRole('option', { name: /Tu próxima cita: Camila Rojas · jueves 15 de octubre, 09:00/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('option').at(-1)).toHaveTextContent('Preguntarle al asistente IA: «mi próxima cita»');
+  });
 
   test('sin coincidencias, Enter busca el texto en profesionales como antes', async () => {
     const fetch = simular(); renderizarApp('/inicio');
     await userEvent.type(buscador(), 'dolor de rodilla');
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Buscar «dolor de rodilla» en profesionalesProfesionales']);
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Buscar «dolor de rodilla» en profesionalesProfesionales', 'Preguntarle al asistente IA: «dolor de rodilla»Asistente IA',
+    ]);
     await userEvent.keyboard('{Enter}');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Profesionales' })).toBeInTheDocument();
@@ -186,7 +238,9 @@ describe('Inicio con datos', () => {
   test('"chat ia" ofrece el Asistente IA y al elegirlo con el mouse lleva a su página', async () => {
     simular(); renderizarApp('/inicio');
     await userEvent.type(buscador(), 'chat ia');
-    const asistente = screen.getByRole('option', { name: /Asistente IA/ });
+    // La sección va primero; «Preguntarle al asistente IA» queda al final, aparte.
+    const asistente = screen.getAllByRole('option', { name: /Asistente IA/ })[0];
+    expect(asistente).toHaveTextContent('Asistente IAIr a la sección');
     expect(within(asistente).queryByText('Próximamente')).not.toBeInTheDocument();
     await userEvent.click(asistente);
     expect(await screen.findByRole('heading', { level: 1, name: 'Asistente IA' })).toBeInTheDocument();
@@ -195,10 +249,10 @@ describe('Inicio con datos', () => {
   test('las flechas cambian la sugerencia marcada y Escape cierra la lista', async () => {
     simular(); renderizarApp('/inicio');
     await userEvent.type(buscador(), 'salud');
-    expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']);
+    expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false', 'false']);
     await userEvent.keyboard('{ArrowDown}');
     const segunda = screen.getAllByRole('option')[1];
-    expect(segunda).toHaveTextContent('Centros de salud');
+    expect(segunda).toHaveTextContent('Mi información de salud');
     expect(segunda).toHaveAttribute('aria-selected', 'true');
     expect(buscador()).toHaveAttribute('aria-activedescendant', segunda.id);
     await userEvent.keyboard('{ArrowUp}{ArrowUp}');
@@ -258,13 +312,12 @@ describe('Inicio con datos', () => {
 });
 
 describe('Inicio sin datos', () => {
-  test('sin objetivo, sin datos personales y sin profesionales muestra estados vacíos con su acción', async () => {
+  test('sin datos personales y sin profesionales muestra estados vacíos con su acción', async () => {
     simular({ perfil: respuestaPerfil(), profesionales: listado([]) });
     renderizarApp('/inicio');
 
-    expect(await screen.findByText('Aún no defines tu objetivo')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Definir mi objetivo' })).toHaveAttribute('href', '/perfil');
-    expect(screen.getByRole('link', { name: 'Completa tus datos para estimar tu meta' })).toHaveAttribute('href', '/perfil');
+    expect(await screen.findByRole('link', { name: 'Completa tus datos para estimar tu meta' })).toHaveAttribute('href', '/perfil');
+    expect(screen.queryByText('Aún no defines tu objetivo')).not.toBeInTheDocument();
     expect(await screen.findByText('Aún no hay profesionales destacados')).toBeInTheDocument();
     // Faltan datos personales, objetivos y salud: se invita a completar el perfil.
     expect(screen.getByText(/Te faltan 3 pasos para completar tu perfil/)).toBeInTheDocument();
@@ -283,7 +336,7 @@ describe('Inicio sin datos', () => {
     simular({ extra: { '/api/perfil': () => { intentos += 1; return intentos <= 2 ? [500, { error: 'Error del servidor' }] : [200, respuestaPerfil(PERFIL_COMPLETO)]; } } });
     renderizarApp('/inicio');
     await userEvent.click((await screen.findAllByRole('button', { name: 'Reintentar' }))[0]);
-    expect(await screen.findByText('Bajar de peso')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Tu progreso' })).toBeInTheDocument();
   });
 
   test('sin sesión pide iniciar sesión', () => {

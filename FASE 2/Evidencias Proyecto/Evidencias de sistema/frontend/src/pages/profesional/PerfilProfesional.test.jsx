@@ -67,6 +67,14 @@ async function completarLugar({ modalidad = 'ambas', direccion = 'Av. Irarrázav
 
 beforeEach(() => sessionStorage.setItem('fitsearch_sesion', JSON.stringify(SESION_PROFESIONAL)));
 
+// Revisión del PO del 02-12-2026: el asistente puede abrir una sección del perfil.
+test('con ?pestana=lugar abre «Lugar de atención»', async () => {
+  simularServidor();
+  renderizarApp('/profesional/perfil?pestana=lugar');
+  const nav = within(await screen.findByRole('navigation', { name: 'Secciones del perfil' }));
+  expect(nav.getByRole('button', { name: 'Lugar de atención' })).toHaveAttribute('aria-current', 'page');
+});
+
 describe('Sin ficha', () => {
   test('la especialidad se elige en «Información personal» y la ficha se crea al guardar el lugar de atención', async () => {
     const fetch = simularServidor();

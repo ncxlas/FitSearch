@@ -30,3 +30,40 @@ test('entrar y salir con el cursor no detiene la rotación', () => {
   fireEvent.mouseLeave(vitrina());
   expect(avanza()).toBe(true);
 });
+
+test('la vitrina ampliada distingue un deslizamiento horizontal y espera a que se reanude la rotación', () => {
+  render(<MemoryRouter><VitrinaObjetivos ampliada /></MemoryRouter>);
+  const escenario = vitrina().querySelector('.vitrina__visual');
+  const fila = screen.getByRole('list', { name: 'Objetivos' });
+  Object.defineProperties(fila, { scrollWidth: { value: 900 }, clientWidth: { value: 200 } });
+  vi.spyOn(fila, 'getBoundingClientRect').mockReturnValue({ left: 0, right: 200 });
+  vi.spyOn(fila.children[1], 'getBoundingClientRect').mockReturnValue({ left: 190, right: 380 });
+  fila.scrollTo = vi.fn();
+
+  const inicio = { identifier: 1, clientX: 200, clientY: 50 };
+  const deslizarHasta = (clientX, clientY) => {
+    fireEvent.touchStart(escenario, { touches: [inicio] });
+    fireEvent.touchEnd(escenario, { changedTouches: [{ ...inicio, clientX, clientY }] });
+  };
+  // React usa el evento con prefijo en jsdom porque falta AnimationEvent.
+  const completarProgreso = () => fireEvent(vitrina().querySelector('.vitrina__progreso'), new Event('webkitAnimationEnd', { bubbles: true }));
+
+  deslizarHasta(185, 140);
+  expect(screen.getByText('1 de 5')).toBeInTheDocument();
+  expect(avanza()).toBe(true);
+
+  deslizarHasta(110, 55);
+  expect(screen.getByText('2 de 5')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Comer mejor sin dietas extremas' })).toBeInTheDocument();
+  expect(fila.scrollTo).toHaveBeenCalledWith({ left: 190, behavior: 'smooth' });
+  expect(avanza()).toBe(false);
+  completarProgreso();
+  expect(screen.getByText('2 de 5')).toBeInTheDocument();
+
+  const reanudar = screen.getByRole('button', { name: 'Reanudar la rotación de objetivos' });
+  act(() => reanudar.focus());
+  fireEvent.click(reanudar);
+  expect(avanza()).toBe(true);
+  completarProgreso();
+  expect(screen.getByText('3 de 5')).toBeInTheDocument();
+});

@@ -1,0 +1,30 @@
+/* Accesos a las citas (SC-49): tres enlaces con ícono, subrayados, en una fila que se reparte en celular. */
+.accesos-citas ul { display: flex; flex-wrap: wrap; gap: 0.35rem 1.4rem; margin: 0; padding: 0; list-style: none; }
+.accesos-citas__enlace {
+  display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.75rem; color: inherit; font-size: 0.92rem; font-weight: 600;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px;
+}
+.accesos-citas__enlace .icono { flex: none; }
+.accesos-citas__enlace:focus-visible { outline: 3px solid var(--color-acento); outline-offset: 3px; border-radius: 6px; }
+@media (hover: hover) and (pointer: fine) {
+  .accesos-citas__enlace:hover { text-decoration-thickness: 2px; }
+}
+
+/* Inicio: van dentro del banner, sobre la foto, debajo del buscador. Sin subrayado (pedido del 03-12-2026): el ícono y el
+   texto en negrita ya los muestran como enlaces; el subrayado aparece al pasar el mouse. */
+.accesos-citas--inicio { margin-top: 0.6rem; color: #fff; }
+.accesos-citas--inicio .icono { color: #ffb36b; }
+.accesos-citas--inicio .accesos-citas__enlace { text-decoration: none; }
+@media (hover: hover) and (pointer: fine) {
+  .accesos-citas--inicio .accesos-citas__enlace:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+}
+
+/* Portada: debajo de la búsqueda de profesionales, centrados en la tarjeta. */
+.accesos-citas--portada { grid-column: 1 / -1; margin-top: 0.4rem; color: var(--p-texto, inherit); }
+.accesos-citas--portada ul { justify-content: center; }
+.accesos-citas--portada .icono { color: var(--p-acento, #ff9c3a); }
+
+@media (max-width: 30rem) {
+  .accesos-citas ul { justify-content: space-between; gap: 0.2rem 0.8rem; }
+  .accesos-citas__enlace { font-size: 0.85rem; }
+}

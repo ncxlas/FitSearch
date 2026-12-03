@@ -5,12 +5,14 @@ import Alerta from '../../components/Alerta.jsx';
 import Icono from '../../components/Icono.jsx';
 import CalendarioSemana from '../../components/agenda/CalendarioSemana.jsx';
 import { BloquearFechas, DetalleHorario, PublicarHorarios, ReservaFueraDelCalendario, ResumenAgenda } from '../../components/agenda/PanelesAgenda.jsx';
-import { ESTADOS, LEYENDA, lunesDe, rangoVisible, sumarDias, tituloSemana } from '../../components/agenda/semana.js';
+import { claveLugar, despuesDe, ESTADOS, LEYENDA, lunesDe, nombreLugar, rangoVisible, sumarDias, tituloSemana } from '../../components/agenda/semana.js';
 import useAncho from '../../components/agenda/useAncho.js';
 import { MisCitas } from '../Agenda.jsx';
 import { solicitar } from '../../services/api.js';
 import { ahoraChile } from '../../services/agenda.js';
 import './AgendaSemanal.css';
+
+const HORA_MAXIMA = reglas.agenda.horaMaxima;
 
 // Bajo este ancho (del área de la agenda) se muestra un día a la vez: siete columnas no caben en un celular.
 const ANCHO_SEMANA = 640;
@@ -42,7 +44,12 @@ export default function AgendaSemanal() {
   const [reservasPendientes, setReservasPendientes] = useState(null);
 
   const [seleccionId, setSeleccionId] = useState(horarioEnlace);
-  const [panel, setPanel] = useState(() => horarioEnlace ? { tipo: 'detalle', reservaId: reservaEnlace } : null);
+  // Revisión del PO del 02-12-2026: el asistente puede llevar a «Publicar horarios» o «Bloquear fechas» (?panel=).
+  const [panel, setPanel] = useState(() => {
+    if (horarioEnlace) return { tipo: 'detalle', reservaId: reservaEnlace };
+    const pedido = parametros.get('panel');
+    return ['publicar', 'bloquear'].includes(pedido) && parametros.get('vista') !== 'reservas' ? { tipo: pedido, ...(pedido === 'publicar' && { inicial: null }) } : null;
+  });
   const [aviso, setAviso] = useState('');
   const [diaElegido, setDiaElegido] = useState(diaEnlace);
   const [ultimoEnlace, setUltimoEnlace] = useState(claveEnlace);
@@ -55,6 +62,8 @@ export default function AgendaSemanal() {
     }
   }
   const [previa, setPrevia] = useState(null);
+  // SC-49 (revisión del 28-11-2026): con varios lugares de atención, el calendario muestra todos o los de uno solo.
+  const [lugarVista, setLugarVista] = useState('todos');
   const contenedor = useRef(null);
   const costado = useRef(null);
   const pestanas = useRef([]);
@@ -85,6 +94,12 @@ export default function AgendaSemanal() {
     ...semanaCargada, hoy, ahora: ahora.slice(11),
     horarios: semanaCargada.horarios.map((h) => ({ ...h, pasado: `${h.fecha}T${h.horaInicio}` <= ahora })),
   };
+  const lugaresSemana = datos?.lugares ?? [];
+  const vistaLugar = lugaresSemana.length > 1 && lugaresSemana.some((l) => claveLugar(l.id) === lugarVista) ? lugarVista : 'todos';
+  const datosVista = datos && vistaLugar !== 'todos'
+    ? { ...datos, horarios: datos.horarios.filter((h) => claveLugar(h.ubicacionId) === vistaLugar) } : datos;
+  // Revisión del PO del 02-12-2026: horarios antiguos que terminan después de la hora máxima (21:00).
+  const tardios = datosVista ? despuesDe(datosVista.horarios, HORA_MAXIMA) : [];
   const errorPendientes = reservasPendientes?.clave === clave ? reservasPendientes.error : null;
   const pendientes = (reservasPendientes?.clave === clave ? reservasPendientes.reservas : null)?.filter((r) => `${r.horario.fecha}T${r.horario.horaInicio}` > ahora) ?? null;
   const cargando = respuesta?.clave !== clave;
@@ -144,7 +159,8 @@ export default function AgendaSemanal() {
   let contenidoCostado;
   if (panel?.tipo === 'publicar') {
     contenidoCostado = (
-      <PublicarHorarios key={JSON.stringify(panel.inicial || {})} inicial={panel.inicial} ahora={ahora} datos={semanaVerificada}
+      <PublicarHorarios key={`${JSON.stringify(panel.inicial || {})}-${vistaLugar}`} inicial={panel.inicial} ahora={ahora} datos={semanaVerificada}
+        lugarInicial={vistaLugar !== 'todos' ? vistaLugar : null}
         cargandoAgenda={cargando} errorAgenda={errorSemana} onDia={elegirDia} onCerrar={cerrarPanel} onPrevia={setPrevia}
         onRevisar={(fecha) => { elegirDia(fecha); recargarSemana(); }}
         onPublicado={(texto, fecha) => { cerrarPanel(); irASemana(fecha); setDiaElegido(fecha); refrescar(texto); }} />
@@ -152,12 +168,12 @@ export default function AgendaSemanal() {
   } else if (panel?.tipo === 'bloquear') {
     contenidoCostado = <BloquearFechas hoy={hoy} onCerrar={cerrarPanel} onCambio={refrescar} />;
   } else if (panel?.tipo === 'detalle' && seleccionado) {
-    contenidoCostado = <DetalleHorario key={seleccionado.id} horario={seleccionado} onCerrar={cerrarPanel} onCambio={refrescar} />;
+    contenidoCostado = <DetalleHorario key={seleccionado.id} horario={seleccionado} lugares={datos?.lugares} onCerrar={cerrarPanel} onCambio={refrescar} />;
   } else if (reservaFuera && semanaVerificada) {
     contenidoCostado = <ReservaFueraDelCalendario onCerrar={cerrarPanel} />;
   } else if (datos) {
     contenidoCostado = (
-      <ResumenAgenda datos={datos} dia={dia} onDia={elegirDia} onElegirHorario={elegirHorario} conLista={modo === 'semana'}
+      <ResumenAgenda datos={datosVista} dia={dia} onDia={elegirDia} onElegirHorario={elegirHorario} conLista={modo === 'semana'}
         pendientes={pendientes} errorPendientes={errorPendientes} onReintentarPendientes={recargarSemana} onElegirPendiente={(r) => {
           irASemana(r.horario.fecha);
           setDiaElegido(r.horario.fecha);
@@ -220,6 +236,17 @@ export default function AgendaSemanal() {
                 <ul className="agenda-semanal__leyenda" aria-label="Colores del calendario">
                   {LEYENDA.map((valor) => <li key={valor}><i className={`leyenda__muestra leyenda__muestra--${valor}`} aria-hidden="true" />{ESTADOS[valor]}</li>)}
                 </ul>
+                {lugaresSemana.length > 1 && (
+                  <div className="agenda-semanal__lugares" role="group" aria-label="Ver los horarios de">
+                    <button type="button" className="agenda-semanal__lugar" aria-pressed={vistaLugar === 'todos'} onClick={() => setLugarVista('todos')}>Todos los lugares</button>
+                    {lugaresSemana.map((l, indice) => (
+                      <button key={claveLugar(l.id)} type="button" className="agenda-semanal__lugar" data-lugar={indice}
+                        aria-pressed={vistaLugar === claveLugar(l.id)} onClick={() => setLugarVista(claveLugar(l.id))}>
+                        <i className="lugar__muestra" aria-hidden="true" />{nombreLugar(l)}{l.direccion ? <span className="agenda-semanal__direccion"> · {l.direccion}</span> : null}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className={`agenda-semanal__vista${cargando && datos ? ' agenda-semanal__vista--actualizando' : ''}`} aria-busy={cargando}>
                 {errorSemana ? (
@@ -230,10 +257,25 @@ export default function AgendaSemanal() {
                 ) : !datos ? (
                   <div className="agenda-semanal__esqueleto" role="status"><span className="solo-lector">Cargando la semana…</span></div>
                 ) : (
-                  <CalendarioSemana modo={modo} datos={datos} ahora={ahora} dia={dia} onDia={verDia} previa={enPublicar}
-                    rango={rangoVisible(enPublicar?.fecha >= datos.desde && enPublicar?.fecha <= datos.hasta ? [...datos.horarios, ...enPublicar.bloques] : datos.horarios, reglas.agenda.vistaSemana)}
+                  <>
+                  {/* Revisión del PO del 02-12-2026: la semana llega hasta las 21:00. Un horario publicado antes de ese límite
+                      que termina más tarde no se ofrece a los usuarios; se avisa para revisarlo en la lista de reservas. */}
+                  {tardios.length > 0 && (
+                    <p className="agenda-semanal__aviso-hora" role="note">
+                      <Icono nombre="reloj" tamano={18} />
+                      <span>
+                        {tardios.length === 1
+                          ? `Tienes 1 horario que termina después de las ${HORA_MAXIMA}, publicado antes de este límite. Ya no se ofrece para reservar.`
+                          : `Tienes ${tardios.length} horarios que terminan después de las ${HORA_MAXIMA}, publicados antes de este límite. Ya no se ofrecen para reservar.`}
+                      </span>
+                      <button type="button" className="boton-texto" onClick={() => cambiarVista('reservas')}>Revisar en Reservas</button>
+                    </p>
+                  )}
+                  <CalendarioSemana modo={modo} datos={datosVista} ahora={ahora} dia={dia} onDia={verDia} previa={enPublicar}
+                    rango={rangoVisible(enPublicar?.fecha >= datos.desde && enPublicar?.fecha <= datos.hasta ? [...datosVista.horarios, ...enPublicar.bloques] : datosVista.horarios, reglas.agenda.vistaSemana, HORA_MAXIMA)}
                     seleccionId={seleccionado?.id ?? null} onElegirHorario={elegirHorario}
                     onElegirHueco={(inicial) => { setAviso(''); setSeleccionId(null); abrir({ tipo: 'publicar', inicial }); }} />
+                  </>
                 )}
               </div>
               {datos && !datos.horarios.length && (

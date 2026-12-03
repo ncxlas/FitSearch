@@ -15,7 +15,9 @@ const MACROS = [['proteinas', 'Proteínas'], ['carbohidratos', 'Carbohidratos'],
 const DESTINO = { plan_comidas: { seccion: 'planes-comida', texto: 'Plan de comidas' }, plan_macros: { seccion: 'plan', texto: 'Plan de macronutrientes' } };
 
 // Tarjeta de un plan que llegó por el chat (SC-46). La persona que lo recibe lo guarda en sus planes con un botón, una vez.
-export function PlanAdjunto({ chatId, mensaje, puedeGuardar, nombreCliente, onGuardado }) {
+// guardarPlan y textoBoton (pedido del 03-12-2026): el asistente usa esta misma tarjeta para los planes que arma, con su
+// propia forma de guardarlos. onGuardado recibe lo que devolvió el guardado.
+export function PlanAdjunto({ chatId, mensaje, puedeGuardar, nombreCliente, onGuardado, guardarPlan, textoBoton = 'Guardar en mis planes' }) {
   const { adjunto } = mensaje;
   const [abierto, setAbierto] = useState(false);
   const [estado, setEstado] = useState({ ocupado: false, error: '' });
@@ -26,9 +28,9 @@ export function PlanAdjunto({ chatId, mensaje, puedeGuardar, nombreCliente, onGu
   async function guardar() {
     setEstado({ ocupado: true, error: '' });
     try {
-      await guardarPlanRecibido(chatId, mensaje.id);
+      const resultado = await (guardarPlan ? guardarPlan() : guardarPlanRecibido(chatId, mensaje.id));
       setEstado({ ocupado: false, error: '' });
-      onGuardado?.();
+      onGuardado?.(resultado);
     } catch (error) {
       setEstado({ ocupado: false, error: error.message });
     }
@@ -67,7 +69,7 @@ export function PlanAdjunto({ chatId, mensaje, puedeGuardar, nombreCliente, onGu
           </span>
         ) : puedeGuardar ? (
           <button type="button" className="boton boton--principal plan-adjunto__guardar" disabled={estado.ocupado} onClick={guardar}>
-            {estado.ocupado ? 'Guardando…' : 'Guardar en mis planes'}
+            {estado.ocupado ? 'Guardando…' : textoBoton}
           </button>
         ) : <span className="plan-adjunto__pendiente">Aún no lo guarda</span>}
       </div>

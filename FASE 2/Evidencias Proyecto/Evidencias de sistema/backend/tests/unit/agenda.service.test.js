@@ -34,6 +34,13 @@ test.each([
     servicio.validarHorario({ ...horario, ...cambios }, ahora),
   ).toThrow();
 });
+// Revisión del PO del 02-12-2026: no hay horarios después de las 21:00.
+test('los horarios terminan a más tardar a las 21:00', () => {
+  expect(() => servicio.validarHorario({ ...horario, horaInicio: '20:30', horaFin: '21:30' }, ahora))
+    .toThrow('Los horarios pueden terminar como máximo a las 21:00 (hora de Chile)');
+  expect(() => servicio.validarHorario({ ...horario, horaInicio: '22:00', horaFin: '23:59' }, ahora)).toThrow();
+  expect(servicio.validarHorario({ ...horario, horaInicio: '20:00', horaFin: '21:00' }, ahora).horaFin.toISOString()).toBe('1970-01-01T21:00:00.000Z');
+});
 test('valida futuro en hora de Chile y permite bloques contiguos', () => {
   expect(servicio.ahoraChile(ahora)).toEqual({
     fecha: '2026-10-11',

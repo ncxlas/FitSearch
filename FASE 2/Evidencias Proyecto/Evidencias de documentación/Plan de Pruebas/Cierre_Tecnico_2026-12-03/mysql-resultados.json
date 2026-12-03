@@ -1,0 +1,62 @@
+﻿[
+    {
+        "prueba":  "acceso",
+        "codigo":  0
+    },
+    {
+        "prueba":  "agenda",
+        "codigo":  0
+    },
+    {
+        "prueba":  "feedback",
+        "codigo":  0
+    },
+    {
+        "prueba":  "gimnasios",
+        "codigo":  0
+    },
+    {
+        "prueba":  "asistente",
+        "codigo":  0
+    },
+    {
+        "prueba":  "planes-comida",
+        "codigo":  0
+    },
+    {
+        "prueba":  "mejoras",
+        "codigo":  0
+    },
+    {
+        "prueba":  "compartir",
+        "codigo":  0
+    },
+    {
+        "prueba":  "cuenta",
+        "codigo":  0
+    },
+    {
+        "prueba":  "agua",
+        "codigo":  0
+    },
+    {
+        "prueba":  "peso",
+        "codigo":  0
+    },
+    {
+        "prueba":  "planes-chat",
+        "codigo":  0
+    },
+    {
+        "prueba":  "plan",
+        "codigo":  0
+    },
+    {
+        "prueba":  "comidas",
+        "codigo":  0
+    },
+    {
+        "prueba":  "especialidades",
+        "codigo":  0
+    }
+]

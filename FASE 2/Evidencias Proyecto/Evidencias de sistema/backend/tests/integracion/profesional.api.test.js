@@ -26,10 +26,13 @@ const fichaEsperada = {
   calificacion: { promedio: 4.5, total: 2 }, distanciaKm: null, esFavorito: true,
   // Experiencia (FS-HU-29) y precio referencial, vacíos si el profesional no los completó (09-11-2026).
   aniosExperiencia: null, formacion: [], atiendeA: [], registroSis: null, precioDesde: null,
+  // SC-49: sin otros lugares de atención además del principal.
+  lugares: [],
 };
 // En el buscador cada tarjeta trae además su presentación resumida (16-11-2026), su próxima hora libre y hasta tres
 // horas para elegir.
-const tarjetaEsperada = { ...fichaEsperada, presentacion: null, proximaHora: null, proximasHoras: [] };
+// SC-49: sin otros lugares, la tarjeta no trae agendas por lugar (revisión del 28-11-2026).
+const tarjetaEsperada = { ...fichaEsperada, presentacion: null, proximaHora: null, proximasHoras: [], agendas: [] };
 const filtrosPorDefecto = {
   usuarioId: 1, q: '', especialidad: '', comuna: '', region: '', modalidad: '', calificacionMin: null, soloVerificados: false, ubicacion: null,
   distanciaKm: null, orden: 'nombre', pagina: 1, limite: 12,
@@ -51,6 +54,17 @@ describe('GET /api/profesionales', () => {
     expect(res.body).toEqual({ profesionales: [tarjetaEsperada], pagina: 1, total: 1, totalPaginas: 1, hayMas: false });
     expect(JSON.stringify(res.body)).not.toMatch(/privado|usuarioId/);
     expect(modelo.listar).toHaveBeenCalledWith(filtrosPorDefecto);
+  });
+
+  // Revisión del PO del 01-12-2026: el mapa del buscador muestra todos los resultados, no solo los de la página.
+  test('/mapa entrega todos los profesionales de la búsqueda, sin página, con los mismos filtros', async () => {
+    modelo.listar.mockResolvedValue({ filas: [fila], total: 1 });
+    const res = await consulta('/api/profesionales/mapa').query({ especialidad: 'Nutrición', pagina: '4' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ profesionales: [tarjetaEsperada], total: 1, maximo: 500 });
+    expect(modelo.listar).toHaveBeenCalledWith({ ...filtrosPorDefecto, especialidad: 'Nutrición', pagina: 1, limite: 500 });
+    // Como el buscador, es solo del usuario.
+    expect((await consulta('/api/profesionales/mapa', firmar('profesional'))).status).toBe(403);
   });
 
   // Pedido del PO del 16-11-2026: en el buscador la presentación va resumida; completa, solo en la ficha.
@@ -252,4 +266,25 @@ test.each(['/api/profesionales', '/api/profesionales/filtros', '/api/profesional
 
 test('la entrega HU-03 no expone una consulta a Google Places', async () => {
   expect((await request(app).get('/api/google/profesionales?comuna=Melipilla')).status).toBe(404);
+});
+
+// SC-49 (revisión del 28-11-2026): con varios lugares, la tarjeta trae una agenda por lugar con sus próximas horas.
+test('GET /api/profesionales arma una agenda por lugar cuando el profesional atiende en varios', async () => {
+  const lugares = require('../../src/services/lugarAtencion.service');
+  jest.spyOn(lugares, 'lugaresDe').mockResolvedValueOnce(new Map([[1, [{ id: 4, nombre: 'Consultorio', comuna: 'San Antonio', direccion: 'Litoral 1051', ubicacionLat: -33.569, ubicacionLng: -71.604 }]]]));
+  modelo.listar.mockResolvedValue({ filas: [{ ...fila, proximaHora: '2026-12-01T09:00' }], total: 1 });
+  modelo.proximasHoras.mockResolvedValue([
+    { id: 50n, profesionalId: 1, fecha: '2026-12-01', horaInicio: '09:00', horaFin: '09:45', ubicacionId: null },
+    { id: 51n, profesionalId: 1, fecha: '2026-12-01', horaInicio: '16:00', horaFin: '16:45', ubicacionId: 4 },
+    { id: 52n, profesionalId: 1, fecha: '2026-12-02', horaInicio: '10:00', horaFin: '10:45', ubicacionId: null },
+  ]);
+  const res = await consulta('/api/profesionales');
+  expect(res.status).toBe(200);
+  const [tarjeta] = res.body.profesionales;
+  expect(tarjeta.proximasHoras.map((h) => h.id)).toEqual([50, 51, 52]);
+  expect(tarjeta.agendas).toEqual([
+    { id: null, nombre: 'Lugar principal', comuna: 'Melipilla', direccion: 'Av. Demo 123', horas: [
+      { id: 50, fecha: '2026-12-01', horaInicio: '09:00', horaFin: '09:45' }, { id: 52, fecha: '2026-12-02', horaInicio: '10:00', horaFin: '10:45' }] },
+    { id: 4, nombre: 'Consultorio', comuna: 'San Antonio', direccion: 'Litoral 1051', horas: [{ id: 51, fecha: '2026-12-01', horaInicio: '16:00', horaFin: '16:45' }] },
+  ]);
 });

@@ -43,12 +43,14 @@ describe('Diseño del profesional', () => {
 
     const menu = screen.getByRole('navigation', { name: 'Menú principal' });
     const nombres = within(menu).getAllByRole('link').filter((enlace) => enlace.classList.contains('menu-lateral__enlace')).map((enlace) => enlace.querySelector('.menu-lateral__texto').textContent);
-    expect(nombres).toEqual(['Inicio', 'Agenda', 'Clientes', 'Mensajes', 'Reportes', 'Perfil profesional']);
+    // SC-49 (28-11-2026): la documentación de cada cliente está en Clientes › Ver historial, sin botón propio.
+    // Revisión del PO del 01-12-2026: el profesional también tiene asistente de IA.
+    expect(nombres).toEqual(['Inicio', 'Agenda', 'Clientes', 'Mensajes', 'Asistente IA', 'Reportes', 'Perfil profesional']);
     expect(within(menu).queryByRole('link', { name: 'Configuración' })).not.toBeInTheDocument();
     expect(within(menu).getByRole('button', { name: 'Notificaciones' })).toBeInTheDocument();
     expect(within(menu).queryByText('¿Necesitas una recomendación?')).not.toBeInTheDocument();
     const barra = screen.getByRole('navigation', { name: 'Navegación inferior' });
-    expect(within(barra).getAllByRole('link').map((enlace) => enlace.querySelector('.barra-inferior__texto').textContent)).toEqual(['Inicio', 'Agenda', 'Clientes', 'Perfil']);
+    expect(within(barra).getAllByRole('link').map((enlace) => enlace.querySelector('.barra-inferior__texto').textContent)).toEqual(['Inicio', 'Agenda', 'Chat IA', 'Clientes', 'Perfil']);
     expect(screen.getByRole('link', { name: 'FitSearch, ir al inicio' })).toHaveAttribute('href', '/profesional/inicio');
   });
 
@@ -131,9 +133,10 @@ describe('Inicio del profesional', () => {
 
     expect(await screen.findByRole('heading', SALUDO)).toBeInTheDocument();
     expect(await screen.findByText('Define tu disponibilidad')).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: /Clima en/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /Clima en .*grados/ })).not.toBeInTheDocument();
     expect(await screen.findByText(/El clima no está disponible/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Reintentar ubicación' })).toBeInTheDocument();
+    // Revisión del 28-11-2026: parte en su lugar de atención, así que reintenta ese lugar (sin pedir la ubicación).
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
   });
 
   test('sin ficha, la primera tarea es completarla para aparecer en el buscador', async () => {

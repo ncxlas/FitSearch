@@ -274,3 +274,7 @@
     }
   }
 }
+
+/* Dónde es la cita (SC-49, revisión del 28-11-2026). */
+.agenda__lugar { display: flex; align-items: flex-start; gap: 0.35rem; margin: 0 0 0.35rem; color: var(--color-texto-secundario); font-size: 0.85rem; overflow-wrap: anywhere; }
+.agenda__lugar .icono { flex: none; margin-top: 0.1rem; color: var(--color-primario); }

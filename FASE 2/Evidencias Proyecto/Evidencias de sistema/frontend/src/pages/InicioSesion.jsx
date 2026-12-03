@@ -10,7 +10,7 @@ import { destinoTrasIngreso } from '../services/navegacion.js';
 import { validarInicioSesion } from '../services/validaciones.js';
 
 export default function InicioSesion() {
-  const { iniciarSesion, aviso, limpiarAviso } = useSesion();
+  const { iniciarSesion, aviso, limpiarAviso, sesion } = useSesion();
   const navegar = useNavigate();
   const { state } = useLocation();
   const [datos, setDatos] = useState({ correo: '', password: '', recordar: false });
@@ -44,8 +44,14 @@ export default function InicioSesion() {
   return (
     <PantallaAcceso pestana="ingreso">
       <div className="acceso__encabezado">
-        <h1>Inicia sesión</h1>
-        <p className="texto-secundario">Hola de nuevo, tu plan de bienestar te espera.</p>
+        {/* SC-49: agregar otra cuenta sin cerrar la que está abierta. */}
+        {sesion && state?.agregarCuenta ? <>
+          <h1>Agrega otra cuenta</h1>
+          <p className="texto-secundario">La sesión de {sesion.usuario.nombre} sigue abierta: podrás volver a ella desde «Cambiar de cuenta».</p>
+        </> : <>
+          <h1>Inicia sesión</h1>
+          <p className="texto-secundario">Hola de nuevo, tu plan de bienestar te espera.</p>
+        </>}
       </div>
       {aviso && <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>}
       <Alerta>{mensaje}</Alerta>

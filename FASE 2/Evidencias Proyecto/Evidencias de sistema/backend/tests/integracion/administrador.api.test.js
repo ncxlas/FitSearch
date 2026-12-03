@@ -11,7 +11,7 @@ const persona = { id: 5, nombre: 'Ana Demo', correo: 'ana@example.test', rol: { 
 const ficha = { id: 2, especialidad: 'Nutrición', descripcion: 'Atención nutricional', comuna: 'Ñuñoa', modalidad: 'online', verificado: false, usuario: persona };
 beforeEach(() => jest.resetAllMocks());
 
-test.each(['/dashboard', '/reportes', '/alertas', '/usuarios', '/profesionales', '/profesionales/2'])('protege %s sin sesión y frente a roles no administrativos', async (ruta) => {
+test.each(['/dashboard', '/reportes', '/alertas', '/usuarios', '/profesionales', '/profesionales/2', '/asistente'])('protege %s sin sesión y frente a roles no administrativos', async (ruta) => {
   expect((await request(app).get(`/api/administrador${ruta}`)).status).toBe(401);
   for (const rol of ['usuario', 'profesional']) expect((await consultar(`/api/administrador${ruta}`, rol)).status).toBe(403);
   expect(estadisticas.profesionales).not.toHaveBeenCalled();
@@ -56,6 +56,8 @@ function datosVacios() {
   estadisticas.ultimasCuentas.mockResolvedValue([]);
   estadisticas.plataforma.mockResolvedValue({ usuariosActivos: 0, usuariosInactivos: 0, profesionalesActivos: 0, establecimientos: {} });
   estadisticas.personasPorFuncion.mockResolvedValue({ asistente: 0, comidas: 0, agua: 0, reservas: 0, favoritos: 0, planes: 0 });
+  estadisticas.cuentasAntesDe.mockResolvedValue(0);
+  estadisticas.gimnasios.mockResolvedValue({ activos: [], resenas: [] });
 }
 test('el dashboard y los reportes responden lo suyo; los reportes solo aceptan 30, 90 o 365 días', async () => {
   datosVacios();
@@ -66,7 +68,7 @@ test('el dashboard y los reportes responden lo suyo; los reportes solo aceptan 3
   const reportes = await consultar('/api/administrador/reportes?dias=365');
   expect(reportes.status).toBe(200);
   expect(reportes.body.periodo).toMatchObject({ dias: 365, agrupacion: 'mes' });
-  expect(Object.keys(reportes.body)).toEqual(['periodo', 'anterior', 'crecimiento', 'oferta', 'demanda', 'calidad', 'uso']);
+  expect(Object.keys(reportes.body)).toEqual(['periodo', 'anterior', 'crecimiento', 'oferta', 'demanda', 'calidad', 'uso', 'gimnasios']);
   const malo = await consultar('/api/administrador/reportes?dias=7');
   expect(malo.status).toBe(400);
   expect(malo.body.detalles.dias).toBe('Elige 30, 90 o 365 días');
@@ -92,4 +94,16 @@ test('verificaciones es una cola por antigüedad de la solicitud; profesionales,
   expect(modelo.listarProfesionales).toHaveBeenLastCalledWith(expect.objectContaining({ vista: 'directorio' }));
   expect(directorio.body.resultados[0]).toMatchObject({ calificacion: { promedio: 4.7, total: 3 }, reservas: 5 });
   expect((await consultar('/api/administrador/profesionales?vista=tabla')).status).toBe(400);
+});
+
+// Revisión del PO del 02-12-2026: opiniones de los asistentes para el administrador.
+test('/asistente entrega las opiniones del período elegido y valida los días', async () => {
+  const servicio = require('../../src/services/opinionesAsistente.service');
+  const opiniones = jest.spyOn(servicio, 'opiniones').mockResolvedValue({ resumen: { valoradas: 3 } });
+  const res = await consultar('/api/administrador/asistente?dias=90');
+  expect(res.status).toBe(200);
+  expect(res.body).toEqual({ resumen: { valoradas: 3 } });
+  expect(opiniones).toHaveBeenCalledWith(90);
+  expect((await consultar('/api/administrador/asistente?dias=7')).status).toBe(400);
+  opiniones.mockRestore();
 });

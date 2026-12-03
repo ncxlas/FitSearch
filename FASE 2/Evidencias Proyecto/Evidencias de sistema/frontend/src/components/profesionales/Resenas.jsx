@@ -107,7 +107,13 @@ const FILTROS = [
 ];
 
 // Resumen, reseña propia (crear, editar o eliminar) y reseñas de otras personas, paginadas.
-export default function Resenas({ profesionalId, nombre, resumen, miResena, puedeResenar, motivoSinResena, onCambio }) {
+// Revisión del PO del 01-12-2026: los gimnasios usan este mismo sistema. api trae sus funciones (listar, guardar,
+// eliminar), id el gimnasio, vacio y sinPermiso sus textos, y extra lo que va bajo el resumen (sus reseñas en Google).
+const API_PROFESIONAL = { listar: listarResenas, guardar: guardarResena, eliminar: eliminarResena };
+export default function Resenas({
+  profesionalId, id = profesionalId, nombre, resumen, miResena, puedeResenar, motivoSinResena, onCambio, api = API_PROFESIONAL,
+  vacio = 'Este profesional aún no tiene reseñas', sinPermiso = 'Solo las cuentas de usuario pueden calificar a profesionales.', extra = null,
+}) {
   const { sesion } = useSesion();
   const { hash } = useLocation();
   const seccion = useRef(null);
@@ -119,16 +125,16 @@ export default function Resenas({ profesionalId, nombre, resumen, miResena, pued
   const [confirmandoBorrado, setConfirmandoBorrado] = useState(false);
   const [mensaje, setMensaje] = useState('');
   const [error, setError] = useState('');
-  const clave = `${profesionalId}-${tipo}-${pagina}-${version}`;
+  const clave = `${id}-${tipo}-${pagina}-${version}`;
   const cargando = lista?.clave !== clave;
 
   useEffect(() => {
     let activo = true;
-    listarResenas(profesionalId, pagina, tipo)
+    api.listar(id, pagina, tipo)
       .then((datos) => activo && setLista({ clave, ...datos }))
       .catch((fallo) => activo && setLista({ clave, error: fallo.message }));
     return () => { activo = false; };
-  }, [clave, profesionalId, pagina, tipo]);
+  }, [clave, id, pagina, tipo, api]);
 
   // Desde «Calificar» en Mis citas se llega con #titulo-resenas: la sección queda a la vista.
   useEffect(() => {
@@ -137,7 +143,7 @@ export default function Resenas({ profesionalId, nombre, resumen, miResena, pued
 
   const recargar = () => { setPagina(1); setVersion((valor) => valor + 1); };
   const guardar = async (datos) => {
-    const { resena, resumenResenas } = await guardarResena(profesionalId, datos);
+    const { resena, resumenResenas } = await api.guardar(id, datos);
     onCambio(resumenResenas, resena);
     setMensaje(miResena ? 'Tu reseña fue actualizada.' : '¡Gracias! Tu reseña fue publicada.');
     setEditando(false);
@@ -146,7 +152,7 @@ export default function Resenas({ profesionalId, nombre, resumen, miResena, pued
   const eliminar = async () => {
     setError('');
     try {
-      const { resumenResenas } = await eliminarResena(profesionalId);
+      const { resumenResenas } = await api.eliminar(id);
       onCambio(resumenResenas, null);
       setMensaje('Tu reseña fue eliminada.');
       setConfirmandoBorrado(false);
@@ -162,13 +168,14 @@ export default function Resenas({ profesionalId, nombre, resumen, miResena, pued
       ? `Podrás calificar a ${nombre} después de tu cita confirmada con este profesional. Así, todas las reseñas nuevas vienen de una atención real.`
       : sesion?.usuario.rol === 'usuario'
         ? 'Esta es tu propia ficha profesional: no puedes calificarte.'
-        : 'Solo las cuentas de usuario pueden calificar a profesionales.';
+        : sinPermiso;
   }
 
   return (
     <section ref={seccion} className="ficha__seccion resenas" aria-labelledby="titulo-resenas">
       <h2 id="titulo-resenas">Calificaciones y reseñas</h2>
       <ResumenResenas resumen={resumen} />
+      {extra}
       <Alerta tipo="exito">{mensaje}</Alerta>
       <Alerta>{error}</Alerta>
       {aviso && <p className="resenas__aviso"><Icono nombre="info" tamano={18} /> {aviso}</p>}
@@ -214,7 +221,7 @@ export default function Resenas({ profesionalId, nombre, resumen, miResena, pued
         )}
       </div>
       {cargando ? <p className="texto-secundario" role="status">Cargando reseñas…</p> : lista.error ? <Alerta>{lista.error}</Alerta> : !lista.resenas.length ? (
-        <EstadoVacio compacto icono="estrella" titulo={tipo ? `No hay reseñas ${tipo}` : 'Este profesional aún no tiene reseñas'}>
+        <EstadoVacio compacto icono="estrella" titulo={tipo ? `No hay reseñas ${tipo}` : vacio}>
           {!tipo && puedeResenar && !miResena ? '¡Sé la primera persona en dejar una reseña!' : null}
         </EstadoVacio>
       ) : (

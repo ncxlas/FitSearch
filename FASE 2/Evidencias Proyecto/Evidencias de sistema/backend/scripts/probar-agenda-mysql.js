@@ -37,6 +37,10 @@ async function check(n, r, s) {
           correo: `qa-agenda-${Date.now()}-${creados.length}@example.test`,
           rolConfirmado: true,
           rol: { connect: { nombre: rol } },
+          // SC-49: reservar exige el RUT de quien reserva; las cuentas de prueba ya lo traen.
+          ...(rol === 'usuario' && {
+            datosCuenta: { create: { rut: `9${String(Date.now()).slice(-6)}${creados.length}-K` } },
+          }),
           ...(rol === 'profesional' && {
             profesional: {
               create: {
@@ -336,6 +340,24 @@ async function check(n, r, s) {
       api(p, 'delete', `/disponibilidades/${vecino.id}`),
       200,
     );
+    // Revisión del PO del 02-12-2026: no hay horarios después de las 21:00; uno antiguo que pasa de esa hora no se ofrece
+    // ni se puede reservar.
+    await check('No publica un horario que termina después de las 21:00',
+      api(p, 'post', '/disponibilidades', { ...h, horaInicio: '20:30', horaFin: '21:30' }), 400);
+    await check('Publica un horario que termina a las 21:00',
+      api(p, 'post', '/disponibilidades', { ...h, horaInicio: '20:00', horaFin: '21:00' }), 201);
+    const tardio = await prisma.disponibilidad.create({ data: {
+      profesionalId: p.profesional.id, fecha: new Date(`${fecha}T00:00:00Z`),
+      horaInicio: new Date('1970-01-01T21:30:00Z'), horaFin: new Date('1970-01-01T22:30:00Z'),
+    } });
+    const publicos = await check('Lista pública sin el horario antiguo de las 21:30',
+      api(a, 'get', `/profesionales/${p.profesional.id}/disponibilidades`), 200);
+    assert(!publicos.horarios.some((x) => x.id === tardio.id));
+    assert(publicos.horarios.some((x) => x.horaFin === '21:00'));
+    await check('No reserva un horario antiguo que termina después de las 21:00',
+      api(a, 'post', '/reservas', { disponibilidadId: tardio.id, mensaje: 'Consulta en la noche de prueba' }), 409);
+    const agendaPropia = await check('El profesional sí ve su horario antiguo', api(p, 'get', '/disponibilidades'), 200);
+    assert(agendaPropia.horarios.some((x) => x.id === tardio.id));
     await check(
       'Horario inexistente',
       api(a, 'post', '/reservas', {

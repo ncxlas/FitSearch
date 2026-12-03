@@ -282,3 +282,14 @@
   .horario, .semana-dia__opcion, .semana-dia__horario { transition: none; }
   .horario:active, .semana-dia__opcion:active, .semana-dia__horario:active { transform: none; }
 }
+
+/* SC-49: la persona confirmó que asistirá. */
+.semana__asistencia { display: inline-flex; align-items: center; gap: 0.2rem; color: var(--color-exito); font-weight: 700; }
+
+/* Varios lugares de atención (SC-49, revisión del 28-11-2026): cada lugar tiene su color (definido en index.css, el
+   mismo en las reservas), una franja a la izquierda de cada horario, la muestra del filtro «Ver los horarios de» y la
+   del formulario para publicar. */
+.horario[data-lugar]::before, .semana-dia__horario[data-lugar]::before {
+  content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; border-radius: 4px 0 0 4px; background: var(--color-lugar);
+}
+.semana-dia__horario[data-lugar] { position: relative; }

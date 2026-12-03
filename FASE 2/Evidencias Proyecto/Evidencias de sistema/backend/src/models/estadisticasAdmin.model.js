@@ -63,20 +63,30 @@ async function personasPorFuncion(desde, hasta, diaDesde, diaHasta) {
 }
 
 async function plataforma() {
-  const [usuariosActivos, usuariosInactivos, profesionalesActivos, establecimientos] = await Promise.all([
+  // Desde el 30-11-2026 (SC-50) el directorio es solo de gimnasios: se cuentan los activos.
+  const [usuariosActivos, usuariosInactivos, profesionalesActivos, gimnasios] = await Promise.all([
     prisma.usuario.count({ where: { rol: { nombre: 'usuario' }, activo: true } }),
     prisma.usuario.count({ where: { activo: false, eliminadoEn: null } }),
     prisma.usuario.count({ where: { rol: { nombre: 'profesional' }, activo: true } }),
-    prisma.establecimiento.groupBy({ by: ['categoria'], where: { activo: true }, _count: { _all: true } }),
+    prisma.establecimiento.count({ where: { activo: true } }),
   ]);
-  return {
-    usuariosActivos, usuariosInactivos, profesionalesActivos,
-    establecimientos: Object.fromEntries(establecimientos.map((fila) => [fila.categoria, fila._count._all])),
-  };
+  return { usuariosActivos, usuariosInactivos, profesionalesActivos, gimnasios };
+}
+
+// Revisión del PO del 02-12-2026: cuentas de usuario y de profesional registradas antes de una fecha (para el total
+// acumulado de los reportes) y los gimnasios con su calificación en Google y sus reseñas de FitSearch del período.
+const cuentasAntesDe = (fecha) => prisma.usuario.count({ where: { fechaRegistro: { lt: fecha }, rol: { nombre: { in: ['usuario', 'profesional'] } } } });
+async function gimnasios(desde, hasta) {
+  const [activos, resenas] = await Promise.all([
+    prisma.establecimiento.findMany({ where: { activo: true }, select: { comuna: true, tipo: true, calificacionGoogle: true, resenasGoogle: true } }),
+    prisma.resenaGimnasio.findMany({ where: { fechaCreacion: rango(desde, hasta) }, select: { puntaje: true } }),
+  ]);
+  return { activos, resenas };
 }
 
 const verificacionesPendientes = () => prisma.profesional.count({ where: { ...profesionalVigente, estadoVerificacion: 'pendiente' } });
 
 module.exports = {
   cuentas, ultimasCuentas, reservas, resenas, preguntasAsistente, valoracionesAsistente, profesionales, personasPorFuncion, plataforma, verificacionesPendientes,
+  cuentasAntesDe, gimnasios,
 };

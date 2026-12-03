@@ -15,6 +15,14 @@
   --color-relleno-error: #a3332b;
   --color-relleno-acento: #a63f08;
   --color-superficie: #1b2633;
+  /* Series de los gráficos en el tema oscuro: sus propios tonos, validados contra esta superficie. */
+  --serie-azul: #4a90d9;
+  --serie-naranjo: #e07b2a;
+  --serie-verde: #3aa57a;
+  --serie-rosa: #c0609e;
+  --serie-violeta: #9a82f0;
+  --guia-grafico: #2c3d4f;
+  --base-grafico: #4a5f73;
   --color-superficie-suave: #243343;
   --color-fondo: #111b26;
   --color-borde: #3d5062;

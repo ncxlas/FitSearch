@@ -20,6 +20,11 @@ async function iniciarSesionConGoogle(req, res) {
   res.json(await authService.iniciarSesionConGoogle({ credencial, recordar }));
 }
 
+// SC-49: comprobar una sesión guardada antes de cambiar a esa cuenta (también devuelve su nombre y rol al día).
+async function sesion(req, res) {
+  res.json(await authService.sesionActual(req.usuario.id));
+}
+
 // La sesión es sin estado (JWT): el cierre se completa cuando el cliente descarta el token.
 function cerrarSesion(req, res) {
   res.status(204).end();
@@ -34,4 +39,4 @@ async function restablecerPassword(req, res) {
   res.json(await recuperacionService.restablecer({ token, password }));
 }
 
-module.exports = { registrar, iniciarSesion, iniciarSesionConGoogle, cerrarSesion, solicitarRecuperacion, restablecerPassword };
+module.exports = { registrar, iniciarSesion, iniciarSesionConGoogle, sesion, cerrarSesion, solicitarRecuperacion, restablecerPassword };

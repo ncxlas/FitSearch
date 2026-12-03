@@ -24,6 +24,36 @@ router.post('/:id/planes', id, body('tipo').isIn(['comidas', 'macros']).withMess
   async (req, res) => res.status(201).json(await planes.enviar(req.usuario, matchedData(req).id, req.body)));
 router.post('/:id/mensajes/:mensajeId/guardar', id, param('mensajeId').isInt({ min: 1, max: 2147483647 }).withMessage('El plan indicado no es válido').toInt(), validar,
   async (req, res) => { const { id: chatId, mensajeId } = matchedData(req); res.status(201).json(await planes.guardar(req.usuario, chatId, mensajeId)); });
+// SC-49: documentos por el chat (recetas, licencias, exámenes…). Cualquiera de los dos los envía; quien los recibe los
+// guarda en sus documentos. El archivo llega como cuerpo binario y sus datos en la consulta.
+const { raw } = require('express');
+const { query } = require('express-validator');
+const documentos = require('../services/documentoUsuario.service');
+const mensajeId = param('mensajeId').isInt({ min: 1, max: 2147483647 }).withMessage('El documento indicado no es válido').toInt();
+router.post('/:id/documentos', id,
+  query('tipo').isString().withMessage('Elige qué tipo de documento es'), query('titulo').isString().withMessage('Ponle un nombre al documento'),
+  query('nombre').optional().isString(), validar,
+  raw({ type: ['application/pdf', 'image/jpeg', 'image/png', 'application/octet-stream'], limit: '5mb' }),
+  async (req, res) => {
+    const { id: chatId, tipo, titulo, nombre } = matchedData(req);
+    res.status(201).json(await documentos.enviarPorChat(req.usuario, chatId, { tipo, titulo, nombre }, req.body));
+  });
+router.get('/:id/mensajes/:mensajeId/archivo', id, mensajeId, validar, async (req, res) => {
+  const { id: chatId, mensajeId: mensaje } = matchedData(req);
+  const { documento, buffer } = await documentos.descargarDeChat(req.usuario, chatId, mensaje);
+  res.set(cabecerasArchivo(documento)).send(buffer);
+});
+router.post('/:id/mensajes/:mensajeId/guardar-documento', id, mensajeId, validar, async (req, res) => {
+  const { id: chatId, mensajeId: mensaje } = matchedData(req);
+  res.status(201).json(await documentos.guardarDesdeChat(req.usuario, chatId, mensaje));
+});
+function cabecerasArchivo(documento) {
+  return {
+    'Content-Type': documento.mime,
+    'Content-Disposition': `inline; filename="documento-${documento.id}"; filename*=UTF-8''${encodeURIComponent(documento.nombre).replace(/'/g, '%27')}`,
+    'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+  };
+}
 // Elimina el chat solo para quien lo pide.
 router.delete('/:id', id, validar, async (req, res) => res.json(await servicio.eliminar(req.usuario, matchedData(req).id)));
 

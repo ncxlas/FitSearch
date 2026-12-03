@@ -24,6 +24,8 @@
     "test:mysql:plan": "node scripts/probar-plan-alimentacion-mysql.js",
     "test:mysql:comidas": "node scripts/probar-comidas-asistente-mysql.js",
     "test:mysql:especialidades": "node scripts/probar-especialidades-mysql.js",
+    "test:mysql:feedback": "node scripts/probar-feedback-mysql.js",
+    "test:mysql:gimnasios": "node scripts/probar-gimnasios-mysql.js",
     "test:carga": "node scripts/probar-carga.js",
     "lint": "eslint .",
     "db:generate": "prisma generate",

@@ -20,8 +20,8 @@ async function actualizarObjetivos(req, res) {
 }
 
 async function actualizarSalud(req, res) {
-  const { condicionesMedicas, tomaMedicamentos, medicamentos, alergias } = req.body;
-  res.json(await perfilService.actualizarSalud(req.usuario.id, { condicionesMedicas, tomaMedicamentos, medicamentos, alergias }));
+  const { condicionesMedicas, condicionOtra, tomaMedicamentos, medicamentos, alergias } = req.body;
+  res.json(await perfilService.actualizarSalud(req.usuario.id, { condicionesMedicas, condicionOtra, tomaMedicamentos, medicamentos, alergias }));
 }
 
 module.exports = { obtener, actualizarTipoCuenta, actualizar, actualizarObjetivos, actualizarSalud };

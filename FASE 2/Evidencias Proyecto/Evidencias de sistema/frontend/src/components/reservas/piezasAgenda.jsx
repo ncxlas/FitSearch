@@ -67,14 +67,19 @@ export function Confirmacion({ id, titulo, texto, accion, ocupado, onConfirmar, 
 const MODALIDAD = { presencial: 'Presencial', online: 'Online' };
 
 // Datos de la reserva que eligió el usuario al reservar (09-11-2026) y acceso a la conversación (FS-HU-31).
-export function DetallesCita({ r, profesional, compacto }) {
+export function DetallesCita({ r, profesional, compacto, indiceLugar }) {
   const datos = [MODALIDAD[r.modalidad], r.primeraVisita === true && 'Primera visita', r.estado === 'cancelada' && r.canceladaPor
     && `Cancelada por ${r.canceladaPor === 'profesional' ? (profesional ? 'ti' : 'el profesional') : profesional ? 'la persona' : 'ti'}`].filter(Boolean);
   const conversacion = profesional ? `/profesional/mensajes?reserva=${r.id}` : `/mensajes?reserva=${r.id}`;
   const pasadaConfirmada = !profesional && r.estado === 'confirmada' && !futura(r);
+  // SC-49 (revisión del 28-11-2026): dónde es la cita. El profesional ve el nombre de cada lugar; la persona, la dirección.
+  const lugar = r.lugarCita;
+  const textoLugar = lugar && [profesional || !lugar.principal ? lugar.nombre : null, [lugar.direccion, lugar.comuna].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
   return (
     <>
       {datos.length > 0 && <p className="agenda__datos">{datos.join(' · ')}</p>}
+      {/* Con varios lugares, el profesional ve el color de cada uno (revisión del PO del 01-12-2026). */}
+      {textoLugar && <p className="agenda__lugar" data-lugar={indiceLugar}><Icono nombre="pin" tamano={15} /> {textoLugar}</p>}
       {!compacto && (r.estado !== 'cancelada' || r.mensajesNoLeidos > 0) && (
         <p className="agenda__enlaces">
           <Link to={conversacion} className="agenda__enlace">

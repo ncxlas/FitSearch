@@ -27,21 +27,21 @@ describe('buscador', () => {
   test('cada tarjeta muestra precio, experiencia y sus próximas horas; cada hora abre la ficha con esa hora elegida', async () => {
     simularApi({ '/api/profesionales/filtros': FILTROS, '/api/profesionales': listado([camila, sinHoras]), '/api/perfil': respuestaPerfil() });
     renderizarApp('/profesionales');
-    const tarjeta = (await screen.findByRole('link', { name: 'Camila Rojas' })).closest('article');
+    const tarjeta = (await screen.findByRole('heading', { name: 'Camila Rojas' })).closest('article');
     expect(tarjeta).toHaveTextContent('Consulta desde $30.000');
     expect(tarjeta).toHaveTextContent('8 años de experiencia');
     expect(within(tarjeta).getByText('mar 13 oct, 09:00')).toBeInTheDocument();
     const horas = within(tarjeta).getByRole('list', { name: 'Horas disponibles con Camila Rojas' });
     expect(within(horas).getAllByRole('link')).toHaveLength(3);
     expect(within(horas).getByRole('link', { name: 'Reservar con Camila Rojas el mar 13 oct a las 09:45' })).toHaveAttribute('href', '/profesionales/3?hora=22');
-    const otra = screen.getByRole('link', { name: 'Diego Soto' }).closest('article');
+    const otra = screen.getByRole('heading', { name: 'Diego Soto' }).closest('article');
     expect(otra).toHaveTextContent('Sin horas disponibles por ahora');
   });
 
   test('el filtro «Con horas libres» y el orden «Disponibles antes» viajan a la API', async () => {
     const fetch = simularApi({ '/api/profesionales/filtros': FILTROS, '/api/profesionales': listado([camila]), '/api/perfil': respuestaPerfil() });
     renderizarApp('/profesionales');
-    await screen.findByRole('link', { name: 'Camila Rojas' });
+    await screen.findByRole('heading', { name: 'Camila Rojas' });
     await userEvent.selectOptions(screen.getByLabelText('Con horas libres'), 'Próximos 3 días');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Ordenar por' }), 'Disponibles antes');
     await waitFor(() => {

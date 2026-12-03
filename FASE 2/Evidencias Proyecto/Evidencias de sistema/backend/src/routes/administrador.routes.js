@@ -19,6 +19,10 @@ router.get('/dashboard', async (req, res) => res.json(await estadisticas.dashboa
 router.get('/reportes', query('dias').default(30).isIn(['30', '90', '365', 30, 90, 365]).withMessage('Elige 30, 90 o 365 días').toInt(), validar,
   async (req, res) => res.json(await estadisticas.reportes(matchedData(req).dias)));
 router.get('/alertas', async (req, res) => res.json(await estadisticas.alertas()));
+// Revisión del PO del 02-12-2026: opiniones de los tres asistentes de IA (útiles, no útiles, motivos y comentarios).
+const opinionesAsistente = require('../services/opinionesAsistente.service');
+router.get('/asistente', query('dias').default(30).isIn(['30', '90', '365', 30, 90, 365]).withMessage('Elige 30, 90 o 365 días').toInt(), validar,
+  async (req, res) => res.json(await opinionesAsistente.opiniones(matchedData(req).dias)));
 router.get('/usuarios', paginacion, query('rol').default('').isIn(['', 'usuario', 'profesional', 'administrador']), query('estadoCuenta').default('').isIn(['', 'activos', 'inactivos']), validar,
   async (req, res) => res.json(await servicio.listarUsuarios(matchedData(req))));
 router.get('/profesionales', paginacion, query('estado').default('').isIn(['', 'pendientes', 'verificados', 'rechazados']), query('vista').default('directorio').isIn(['directorio', 'cola']), validar,

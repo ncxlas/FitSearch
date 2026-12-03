@@ -24,7 +24,7 @@ describe('Con sesión', () => {
     const logo = await screen.findByRole('link', { name: 'FitSearch, ir al inicio' });
     expect(logo).toHaveAttribute('href', '/inicio');
     await userEvent.click(logo);
-    expect(await screen.findByRole('heading', { name: 'Tus accesos rápidos' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Encuentra a tu profesional' })).toBeInTheDocument();
   });
 
   test('la cuenta tiene un bloque separado para salir y el encabezado solo conserva la marca', async () => {
@@ -65,7 +65,7 @@ describe('Con sesión', () => {
     renderizarApp('/inicio');
     const menu = screen.getByRole('navigation', { name: 'Menú principal' });
     expect(within(menu).getAllByRole('link').filter((enlace) => enlace.classList.contains('menu-lateral__enlace')).map((enlace) => enlace.querySelector('.menu-lateral__texto').textContent)).toEqual([
-      'Inicio', 'Profesionales', 'Centros de salud', 'Gimnasios', 'Asistente IA', 'Comidas', 'Mis citas', 'Mensajes', 'Mi perfil',
+      'Inicio', 'Profesionales', 'Gimnasios', 'Asistente IA', 'Comidas', 'Mis citas', 'Mensajes', 'Mi perfil',
     ]);
     expect(within(menu).getByRole('button', { name: 'Notificaciones' })).toBeInTheDocument();
   });
@@ -101,6 +101,43 @@ describe('Con sesión', () => {
       expect(encabezado.getByRole('button', { name: 'Abrir menú' })).toHaveAttribute('aria-expanded', 'false');
     } finally {
       window.innerWidth = ancho;
+    }
+  });
+
+  test('la barra de escritorio se despliega con el cursor y se contrae al salir o cambiar el ancho', async () => {
+    const usuario = userEvent.setup();
+    const anchoOriginal = window.innerWidth;
+    const pasarA = (ancho) => act(() => {
+      window.innerWidth = ancho;
+      window.dispatchEvent(new Event('resize'));
+    });
+    window.innerWidth = 1366;
+    try {
+      renderizarApp('/inicio');
+      const menu = screen.getByRole('navigation', { name: 'Menú principal' });
+      const barra = menu.closest('.navegacion-lateral');
+      const enlace = within(menu).getByRole('link', { name: 'Profesionales' });
+      await usuario.pointer([{ target: barra, keys: '[TouchA>]' }, { keys: '[/TouchA]' }]);
+      expect(barra.className).toBe('navegacion-lateral');
+      expect(enlace).toHaveAttribute('title', 'Profesionales');
+
+      await usuario.hover(enlace);
+      expect(barra).toHaveClass('navegacion-lateral--desplegada');
+      await usuario.unhover(enlace);
+      expect(barra.className).toBe('navegacion-lateral');
+      await usuario.hover(enlace);
+      expect(barra).toHaveClass('navegacion-lateral--desplegada');
+      pasarA(1280);
+      expect(barra.className).toBe('navegacion-lateral');
+
+      pasarA(1023);
+      await usuario.click(screen.getByRole('button', { name: 'Abrir menú' }));
+      expect(screen.getByRole('dialog', { name: 'Navegación' })).toBe(barra);
+      pasarA(1024);
+      expect(barra.className).toBe('navegacion-lateral');
+      expect(screen.queryByRole('dialog', { name: 'Navegación' })).not.toBeInTheDocument();
+    } finally {
+      window.innerWidth = anchoOriginal;
     }
   });
 
@@ -188,6 +225,51 @@ describe('Con sesión', () => {
     }
   });
 
+  test('el tamaño de la letra se cambia en Configuración › Apariencia y queda guardado en el dispositivo', async () => {
+    simularApi({ ...API,
+      '/api/perfil/cuenta': { cuenta: { nombre: 'Ana', correo: 'ana@example.test' } },
+      '/api/compartir': { profesionales: [], registro: [] },
+      '/api/perfil/configuracion': { configuracion: { recordatoriosCitas: true, avisosMensajesCorreo: false } },
+    });
+    renderizarApp('/configuracion');
+    const apariencia = within(await screen.findByRole('region', { name: 'Apariencia' }));
+    const letra = within(apariencia.getByRole('group', { name: 'Tamaño de la letra' }));
+    expect(document.documentElement).toHaveAttribute('data-letra', 'normal');
+    expect(letra.getByRole('status')).toHaveTextContent('Normal');
+    expect(letra.queryByRole('button', { name: 'Volver al tamaño normal' })).not.toBeInTheDocument();
+
+    const agrandar = letra.getByRole('button', { name: 'Agrandar la letra' });
+    await userEvent.click(agrandar);
+    expect(document.documentElement).toHaveAttribute('data-letra', 'grande');
+    expect(localStorage.getItem('fitsearch_tamano_letra')).toBe('grande');
+    await userEvent.click(agrandar);
+    expect(letra.getByRole('status')).toHaveTextContent('Muy grande');
+    // En el máximo el botón ya no agranda, pero sigue enfocable: el foco del teclado no se pierde.
+    expect(agrandar).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(agrandar);
+    expect(document.documentElement).toHaveAttribute('data-letra', 'muy-grande');
+    expect(agrandar).toHaveFocus();
+
+    await userEvent.click(letra.getByRole('button', { name: 'Volver al tamaño normal' }));
+    expect(document.documentElement).toHaveAttribute('data-letra', 'normal');
+    const achicar = letra.getByRole('button', { name: 'Achicar la letra' });
+    await userEvent.click(achicar);
+    expect(localStorage.getItem('fitsearch_tamano_letra')).toBe('pequena');
+    expect(letra.getByRole('status')).toHaveTextContent('Pequeña');
+    expect(achicar).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('el tamaño de la letra guardado se aplica al entrar y un valor desconocido deja el normal', async () => {
+    localStorage.setItem('fitsearch_tamano_letra', 'grande');
+    const { unmount } = renderizarApp('/inicio');
+    expect(document.documentElement).toHaveAttribute('data-letra', 'grande');
+    unmount();
+    expect(document.documentElement).not.toHaveAttribute('data-letra');
+    localStorage.setItem('fitsearch_tamano_letra', 'gigante');
+    renderizarApp('/inicio');
+    expect(document.documentElement).toHaveAttribute('data-letra', 'normal');
+  });
+
   test('si falla el guardado de un aviso conserva la preferencia confirmada', async () => {
     simularApi({ ...API,
       '/api/perfil/cuenta': { cuenta: { nombre: 'Ana', correo: 'ana@example.test' } },
@@ -204,7 +286,7 @@ describe('Con sesión', () => {
     expect(recordatorios).toBeEnabled();
   });
 
-  // FS-HU-25: Centros de salud y Gimnasios ya no son «Próximamente» (las secciones próximas del profesional se prueban
+  // FS-HU-25: Gimnasios ya no es «Próximamente» (los centros de salud salieron de FitSearch el 30-11-2026, SC-50) (las secciones próximas del profesional se prueban
   // en EspacioProfesional.test.jsx).
   test('"Gimnasios" del menú abre el directorio de gimnasios, sin datos simulados', async () => {
     renderizarApp('/inicio');

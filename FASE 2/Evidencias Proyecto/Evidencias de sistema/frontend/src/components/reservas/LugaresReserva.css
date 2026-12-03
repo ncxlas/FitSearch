@@ -1,0 +1,11 @@
+/* SC-49: elegir el lugar cuando el profesional atiende en varios (cada uno con su agenda). */
+.reservar__lugares { margin: 0 0 1rem; padding: 0; border: 0; }
+.reservar__lugares legend { margin-bottom: 0.5rem; font-weight: 700; }
+.reservar__lugares-opciones { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+.reservar__lugar {
+  display: grid; gap: 0.15rem; padding: 0.7rem 0.85rem; border: 1px solid var(--color-borde); border-radius: 12px; background: var(--color-superficie);
+  color: var(--color-texto); font: inherit; text-align: left; cursor: pointer;
+}
+.reservar__lugar span, .reservar__lugar small { color: var(--color-texto-secundario); font-size: 0.8rem; }
+.reservar__lugar[aria-pressed='true'] { border-color: var(--color-primario-vivo, #1a73e8); background: var(--color-info-fondo); box-shadow: inset 0 0 0 1px var(--color-primario-vivo, #1a73e8); }
+.reservar__lugar:focus-visible { outline: 3px solid var(--color-acento); outline-offset: 2px; }

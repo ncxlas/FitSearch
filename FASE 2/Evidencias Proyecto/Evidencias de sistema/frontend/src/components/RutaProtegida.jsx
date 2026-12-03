@@ -12,6 +12,8 @@ export default function RutaProtegida({ rol }) {
   const { pathname, search } = useLocation();
   if (!sesion) {
     if (aviso?.origen === 'cierre') return <Navigate to="/" replace />;
+    // SC-49: «Iniciar sesión con otra cuenta» al cerrar la sesión activa.
+    if (aviso?.origen === 'otraCuenta') return <Navigate to="/iniciar-sesion" replace />;
     return <Navigate to="/iniciar-sesion" replace state={{ desde: `${pathname}${search}` }} />;
   }
   if (rol && sesion.usuario.rolConfirmado === false) return <Navigate to={ELEGIR_PERFIL} replace />;

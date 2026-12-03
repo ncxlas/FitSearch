@@ -65,7 +65,7 @@
 /* El reloj de cada objetivo: lineal, como todo progreso, y en pausa cuando la vitrina no avanza. */
 .vitrina__progreso {
   position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #ff9c3a; transform-origin: left;
-  animation: vitrina-progreso 6s linear both; animation-play-state: paused;
+  animation: vitrina-progreso var(--vitrina-duracion, 6s) linear both; animation-play-state: paused;
 }
 .vitrina[data-avanza] .vitrina__progreso { animation-play-state: running; }
 
@@ -97,4 +97,62 @@
 }
 @keyframes vitrina-fundido {
   from { opacity: 0; }
+}
+
+/* La portada alternativa separa la foto del contenido y mantiene los controles junto al objetivo. */
+.vitrina--ampliada { --vitrina-duracion: 8s; grid-template-columns: minmax(0, 1fr); }
+.vitrina--ampliada .vitrina__escenario {
+  display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0;
+  background: var(--pn-fondo-3); box-shadow: none;
+}
+.vitrina--ampliada .vitrina__escenario::after { content: none; }
+.vitrina--ampliada .vitrina__visual {
+  position: relative; min-width: 0; aspect-ratio: 16 / 10; overflow: hidden;
+  background: var(--pn-fondo); touch-action: pan-y pinch-zoom;
+}
+.vitrina--ampliada .vitrina__foto { z-index: 0; }
+.vitrina--ampliada .vitrina__foto[data-activa="true"] { z-index: 1; animation: none; }
+.vitrina--ampliada .vitrina__detalle {
+  display: grid; grid-template-rows: 1fr auto; align-items: center;
+  min-width: 0; min-height: 17.5rem; gap: 1.5rem; padding: clamp(1.125rem, 3vw, 2.75rem);
+}
+.vitrina--ampliada .vitrina__texto { padding: 0; }
+.vitrina--ampliada .vitrina__especialidad {
+  display: block; margin-bottom: 0.5rem; padding: 0; color: var(--pn-acento-claro); background: none;
+}
+.vitrina--ampliada .vitrina__texto h3 { max-width: 22ch; font-size: clamp(1.625rem, 3.15vw, 2.75rem); }
+.vitrina--ampliada .vitrina__texto > p:not(.vitrina__especialidad) { color: var(--pn-tinta-suave); font-size: 1rem; }
+.vitrina--ampliada .vitrina__texto .boton { min-height: 2.75rem; padding-inline: 1rem; border-radius: 10px; font-size: 0.9375rem; }
+.vitrina__controles { display: flex; flex-wrap: wrap; align-items: center; gap: clamp(0.375rem, 2vw, 0.625rem); }
+.vitrina__controles button {
+  position: static; display: grid; place-items: center; flex-shrink: 0; min-height: 2.75rem;
+  padding: 0 0.625rem; border: 1px solid var(--pn-linea); border-radius: 10px;
+  color: var(--pn-tinta); background: var(--pn-fondo-2); font: inherit; font-size: 0.8125rem; cursor: pointer;
+}
+.vitrina__controles .vitrina__pausa { margin-left: auto; padding: 0; border-radius: 50%; }
+.vitrina__posicion { min-width: 4ch; color: var(--pn-tinta-suave); font-size: 0.875rem; font-variant-numeric: tabular-nums; text-align: center; }
+@media (hover: hover) and (pointer: fine) {
+  .vitrina__controles button:hover { border-color: var(--pn-acento-claro); color: var(--pn-acento-claro); background: var(--pn-fondo-2); }
+}
+
+.vitrina--ampliada .vitrina__lista {
+  flex-direction: row; justify-content: flex-start; gap: 0.625rem; padding-bottom: 0.5rem; overflow-x: auto;
+  scrollbar-width: thin; scrollbar-color: var(--pn-linea) transparent;
+}
+.vitrina--ampliada .vitrina__lista::-webkit-scrollbar { display: block; height: 4px; }
+.vitrina--ampliada .vitrina__lista::-webkit-scrollbar-thumb { border-radius: 4px; background: var(--pn-linea); }
+.vitrina--ampliada .vitrina__lista li { flex: 0 0 clamp(10.75rem, 48%, 13rem); }
+.vitrina--ampliada .vitrina__opcion {
+  height: 100%; min-height: 4.25rem; gap: 0.625rem; padding: 0.625rem; border-radius: 10px;
+}
+.vitrina--ampliada .vitrina__opcion img { width: 2.5rem; height: 2.5rem; border-radius: 6px; }
+.vitrina--ampliada .vitrina__opcion-objetivo { font-size: 0.8125rem; }
+.vitrina--ampliada .vitrina__opcion[aria-pressed="true"] { border-color: var(--pn-acento-claro); background: var(--pn-fondo-3); }
+
+@media (min-width: 52rem) {
+  .vitrina--ampliada .vitrina__escenario { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); min-height: 25rem; }
+  .vitrina--ampliada .vitrina__visual { aspect-ratio: auto; }
+}
+@media (min-width: 64rem) {
+  .vitrina--ampliada .vitrina__lista li { flex: 1 1 0; min-width: 0; }
 }

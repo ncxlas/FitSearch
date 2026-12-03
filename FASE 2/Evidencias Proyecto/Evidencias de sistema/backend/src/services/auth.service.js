@@ -121,7 +121,15 @@ function verificarToken(token) {
   return { id: Number(datos.sub), rol: datos.rol, vencimiento: datos.exp, versionSesion: datos.versionSesion || 0 };
 }
 
+// SC-49 (cambiar de cuenta sin cerrar sesión): datos vigentes de la cuenta de un token ya verificado por autenticar.
+async function sesionActual(usuarioId) {
+  const usuario = await usuarioModel.buscarPorIdConPerfil(usuarioId);
+  if (!usuario || !usuario.activo) throw new ErrorHttp(401, 'La sesión ya no está disponible. Inicia sesión nuevamente');
+  return { usuario: aUsuarioPublico(usuario) };
+}
+
 module.exports = {
+  sesionActual,
   registrar,
   iniciarSesion,
   iniciarSesionConGoogle,

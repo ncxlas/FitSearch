@@ -21,6 +21,13 @@ router.get('/mi-ficha/ubicacion', autorizarRoles('profesional'), validadores.ubi
 // Al mover el marcador: la comuna, la región y la dirección de ese punto (15-11-2026).
 router.get('/mi-ficha/ubicacion/punto', autorizarRoles('profesional'), validadores.punto, validar, controlador.direccionDelPunto);
 // FS-HU-29: experiencia (se muestra en la ficha pública) y configuración de la cuenta profesional.
+// SC-49: otros lugares donde atiende el profesional, además del principal de su ficha.
+const lugares = require('../services/lugarAtencion.service');
+const { fechaEnChile } = require('../utils/fechaChile');
+router.get('/mi-ficha/lugares', autorizarRoles('profesional'), async (req, res) => res.json(await lugares.listarPropios(req.usuario.id)));
+router.post('/mi-ficha/lugares', autorizarRoles('profesional'), async (req, res) => res.status(201).json(await lugares.crear(req.usuario.id, req.body ?? {})));
+router.delete('/mi-ficha/lugares/:id', autorizarRoles('profesional'), validadores.id(), validar,
+  async (req, res) => res.json(await lugares.eliminar(req.usuario.id, Number(req.params.id), fechaEnChile())));
 router.get('/mi-ficha/experiencia', autorizarRoles('profesional'), async (req, res) => res.json(await cuenta.obtenerExperiencia(req.usuario.id)));
 router.put('/mi-ficha/experiencia', autorizarRoles('profesional'), async (req, res) => res.json(await cuenta.guardarExperiencia(req.usuario.id, req.body)));
 router.get('/mi-ficha/configuracion', autorizarRoles('profesional'), async (req, res) => res.json(await cuenta.obtenerConfiguracion(req.usuario.id)));
@@ -28,6 +35,8 @@ router.put('/mi-ficha/configuracion', autorizarRoles('profesional'), async (req,
 // FS-HU-12: Administrador verifica un perfil profesional
 router.patch('/:id/verificar', autorizarRoles('administrador'), validadores.id(), validar, controlador.verificarPerfil);
 router.get('/', autorizarRoles('usuario'), validadores.listar, validar, controlador.listar);
+// Revisión del PO del 01-12-2026: todos los resultados de la búsqueda para el mapa (no solo los de la página).
+router.get('/mapa', autorizarRoles('usuario'), validadores.listar, validar, controlador.mapa);
 router.get('/:id', validadores.id(), validar, controlador.ficha);
 router.get('/:id/disponibilidades', autorizarRoles('usuario', 'profesional'), validadores.id(), validar,
   async (req, res) => res.json(await agenda.listarDisponibilidad(req.usuario, Number(req.params.id))));

@@ -20,3 +20,5 @@ export const eliminarConversacion = (id) => solicitar(`/asistente/conversaciones
 export const actualizarMensaje = (id, cambios) => solicitar(`/asistente/mensajes/${id}`, { metodo: 'PATCH', cuerpo: cambios });
 // SC-47: permiso para que el asistente use el perfil ('no', 'perfil' o 'perfil_salud').
 export const guardarPermisoPerfil = (permiso) => solicitar('/asistente/permiso-perfil', { metodo: 'PUT', cuerpo: { permiso } });
+// Pedido del 03-12-2026: guarda en Comidas el plan que armó el asistente. Devuelve { mensaje, destino }.
+export const guardarPlanAsistente = (id) => solicitar(`/asistente/mensajes/${id}/guardar-plan`, { metodo: 'POST' });

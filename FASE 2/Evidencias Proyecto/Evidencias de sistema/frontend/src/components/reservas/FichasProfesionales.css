@@ -1,0 +1,94 @@
+/* Fichas por profesional del historial de Mis citas y la ficha de cada profesional (SC-49, revisión del 28-11-2026). */
+.fichas-profesionales { display: grid; gap: 0.75rem; margin-bottom: 1.5rem; }
+.fichas-profesionales__cabecera h2 { margin: 0; font-size: 1.15rem; }
+.fichas-profesionales__cabecera p { margin: 0.2rem 0 0; font-size: 0.88rem; }
+.fichas-profesionales__lista { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.fichas-profesionales__vacio { margin: 0; font-size: 0.88rem; }
+@media (min-width: 48rem) {
+  .fichas-profesionales__lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 80rem) {
+  .fichas-profesionales__lista { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.ficha-profesional {
+  display: flex; align-items: center; gap: 0.85rem; height: 100%; min-height: 5.5rem; padding: 0.9rem 1rem;
+  border: 1px solid var(--color-borde); border-radius: 16px; background: var(--color-superficie); color: inherit; text-decoration: none;
+  transition: border-color 150ms ease, box-shadow 180ms ease, transform 160ms var(--curva-salida, ease-out);
+}
+.ficha-profesional:focus-visible { outline: 3px solid var(--color-acento); outline-offset: 2px; }
+.ficha-profesional:active { transform: scale(var(--escala-presion, 0.98)); }
+@media (hover: hover) and (pointer: fine) {
+  .ficha-profesional:hover { border-color: var(--color-primario-vivo, #1a73e8); box-shadow: 0 10px 24px rgb(8 61 88 / 9%); }
+}
+.ficha-profesional__avatar { flex: none; width: 3rem; height: 3rem; font-size: 1.05rem; }
+.ficha-profesional__avatar--otros {
+  display: grid; place-items: center; border-radius: 50%; color: var(--color-primario); background: var(--color-info-fondo);
+}
+.ficha-profesional__datos { display: grid; flex: 1; min-width: 0; gap: 0.15rem; }
+.ficha-profesional__datos > strong { color: var(--color-texto); font-size: 1rem; overflow-wrap: anywhere; }
+.ficha-profesional__datos > span { color: var(--color-texto-secundario); font-size: 0.82rem; }
+.ficha-profesional__cifras { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; margin-top: 0.2rem; }
+.ficha-profesional__cifras > span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.ficha-profesional__fecha { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .ficha-profesional { transition: none; } }
+
+/* Página de una ficha: cabecera con el profesional, resumen, documentación y citas. */
+.mi-ficha { display: grid; gap: 1.25rem; }
+.mi-ficha__volver { display: inline-flex; align-items: center; gap: 0.4rem; justify-self: start; min-height: 2.75rem; color: var(--color-primario); font-weight: 600; text-decoration: none; }
+.mi-ficha__cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.mi-ficha__cabecera h1 { margin: 0; font-size: clamp(1.35rem, 3vw, 1.75rem); overflow-wrap: anywhere; }
+.mi-ficha__cabecera p { margin: 0.2rem 0 0; }
+.mi-ficha__avatar { flex: none; width: 4rem; height: 4rem; font-size: 1.4rem; }
+.mi-ficha__enlaces { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-left: auto; }
+.mi-ficha__resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.mi-ficha__resumen li { display: grid; gap: 0.15rem; padding: 0.85rem 1rem; border-radius: 14px; background: var(--color-superficie); border: 1px solid var(--color-borde); color: var(--color-texto-secundario); font-size: 0.85rem; }
+.mi-ficha__resumen strong { color: var(--color-texto); font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.mi-ficha__panel { padding: 1.1rem; border: 1px solid var(--color-borde); border-radius: 18px; background: var(--color-superficie); }
+.mi-ficha__citas { display: grid; gap: 0.6rem; margin: 0.75rem 0 0; padding: 0; list-style: none; }
+.mi-ficha__cita { display: grid; gap: 0.25rem; padding: 0.8rem 0.9rem; border: 1px solid var(--color-borde); border-radius: 14px; }
+.mi-ficha__cita p { margin: 0; }
+.mi-ficha__cita-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; }
+.mi-ficha__lugar, .mi-ficha__mensaje { color: var(--color-texto-secundario); font-size: 0.85rem; overflow-wrap: anywhere; }
+.mi-ficha__panel h2 { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 1.1rem; }
+/* Citas a la izquierda y documentación en una columna vertical a la derecha (revisión del PO del 28-11-2026). */
+.mi-ficha__secciones { display: none; }
+.mi-ficha__columnas { display: grid; gap: 1.25rem; align-items: start; }
+.mi-ficha__documentacion .mis-documentos__lista { grid-template-columns: minmax(0, 1fr); }
+.mi-ficha__documentacion .documentacion__acciones { width: 100%; }
+.mi-ficha__documentacion .documentacion__acciones .boton { flex: 1; justify-content: center; }
+@media (width < 64rem) {
+  .mi-ficha { gap: 0.85rem; }
+  .mi-ficha__secciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mi-ficha__secciones .segmentos__opcion { min-height: 2.75rem; }
+  .mi-ficha[data-seccion='documentacion'] :is(.mi-ficha__resumen, .mi-ficha__citas-panel),
+  .mi-ficha[data-seccion='citas'] .mi-ficha__documentacion { display: none; }
+}
+@media (width < 40rem) {
+  .mi-ficha__cabecera { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem; }
+  .mi-ficha__cabecera p { font-size: 0.85rem; line-height: 1.4; }
+  .mi-ficha__avatar {
+    display: grid; place-items: center; width: 3rem; height: 3rem; overflow: hidden; border-radius: 50%;
+    background: var(--color-info-fondo); color: var(--color-primario); font-size: 1.1rem; font-weight: 700;
+  }
+  .mi-ficha__enlaces { grid-column: 1 / -1; margin-left: 0; }
+  .mi-ficha__enlaces .boton { flex: 1; }
+  .mi-ficha__resumen { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
+  .mi-ficha__resumen li { padding: 0.55rem; text-align: center; overflow-wrap: anywhere; }
+  .mi-ficha__panel { padding: 0.85rem; min-width: 0; }
+  .mi-ficha__documentacion .documentacion { gap: 0.55rem; }
+  .mi-ficha__documentacion .documento { grid-template-columns: auto minmax(0, 1fr); }
+  .mi-ficha__documentacion .documento__acciones { grid-column: 1 / -1; flex-wrap: wrap; }
+  .mi-ficha__documentacion .documento__acciones .boton { flex: 1; }
+  .mi-ficha__enlaces .boton,
+  .mi-ficha__documentacion :is(.documentacion__acciones, .documento__acciones) .boton {
+    gap: 0.4rem; min-width: 0; min-height: 2.75rem; padding: 0.45rem 0.4rem; font-size: 0.85rem; overflow-wrap: anywhere;
+  }
+}
+@media (width < 22.5rem) {
+  .mi-ficha__documentacion .documentacion__acciones .icono { display: none; }
+}
+@media (min-width: 64rem) {
+  .mi-ficha__columnas { grid-template-columns: minmax(0, 1.35fr) minmax(19rem, 1fr); }
+  .mi-ficha__documentacion { position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
+}

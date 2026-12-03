@@ -1,4 +1,4 @@
-/* Directorio de centros de salud y gimnasios (FS-HU-25). La grilla de lista y mapa es la del buscador de profesionales
+/* Directorio de gimnasios (FS-HU-25; ficha completa desde el 30-11-2026, SC-50). La grilla de lista y mapa es la del buscador de profesionales
    (Profesionales.css); aquí van los filtros, las tarjetas, el detalle bajo el mapa y la ficha. */
 .filtros-establecimientos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; align-items: end; }
 .filtros-establecimientos .campo { margin: 0; }
@@ -6,7 +6,7 @@
 .filtros-establecimientos .campo__control { min-height: 2.75rem; }
 .filtros-establecimientos__quitar { grid-column: 1 / -1; justify-self: start; }
 @media (min-width: 40rem) {
-  .filtros-establecimientos { grid-template-columns: repeat(3, minmax(0, 15rem)) auto; justify-content: start; }
+  .filtros-establecimientos { grid-template-columns: repeat(4, minmax(0, 13rem)) auto; justify-content: start; }
   .filtros-establecimientos__quitar { grid-column: auto; align-self: center; margin-top: 1.5rem; }
 }
 
@@ -66,11 +66,151 @@
   display: inline-flex; align-items: center; gap: 0.25rem; flex-shrink: 0; padding: 0.15rem 0.5rem; border-radius: 999px;
   font-size: 0.75rem; font-weight: 600; color: var(--color-exito); background: var(--color-exito-fondo);
 }
-.asociado__flecha { flex-shrink: 0; color: var(--color-primario); transition: transform 150ms var(--curva-salida); }
 @media (hover: hover) and (pointer: fine) {
   .asociado:hover { border-color: var(--color-primario); }
-  .asociado:hover .asociado__flecha { transform: translateX(2px); }
 }
+
+/* ---------- Ficha completa del gimnasio (SC-50) ---------- */
+/* Estado del horario: verde si está abierto, gris si está cerrado, con un punto que no depende solo del color. */
+.estado-horario { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; font-weight: 600; line-height: 1.3; }
+.estado-horario__punto { flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: currentColor; }
+.estado-horario--abierto { color: var(--color-exito); }
+.estado-horario--cerrado { color: var(--color-texto-secundario); }
+.estado-horario--cerrado .estado-horario__punto { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
+.precio-desde { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.82rem; font-weight: 600; color: var(--color-primario-oscuro); }
+.precio-desde .icono { color: var(--color-primario); }
+
+.etiquetas-servicios { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.etiquetas-servicios li {
+  display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.6rem; border-radius: 999px;
+  border: 1px solid light-dark(#d6e5f0, var(--color-borde)); background: light-dark(#f3f8fc, var(--color-info-fondo));
+  font-size: 0.78rem; font-weight: 600; color: var(--color-primario-oscuro);
+}
+.etiquetas-servicios .icono { flex: none; color: var(--color-primario); }
+.etiquetas-servicios__mas { color: var(--color-texto-secundario); }
+
+/* Tarjeta: la portada ocupa el lugar del ícono; el estado y el precio van en una línea que se parte en pantallas chicas. */
+.tarjeta-establecimiento__portada {
+  flex-shrink: 0; width: 4.5rem; height: 4.5rem; border-radius: 14px; object-fit: cover;
+  border: 1px solid var(--color-borde); background: var(--color-superficie-suave);
+}
+.tarjeta-establecimiento__estado { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; }
+.tarjeta-establecimiento .etiquetas-servicios { margin-top: 0.45rem; }
+.detalle-mapa__portada { width: 3rem; height: 3rem; border-radius: 12px; object-fit: cover; border: 1px solid var(--color-borde); }
+.detalle-mapa .etiquetas-servicios { margin-top: 0.6rem; }
+
+/* Portada de la ficha: con foto, la imagen de fondo con un degradado para que el texto se lea; sin foto, el degradado
+   claro de siempre con el ícono del gimnasio. */
+.ficha-gimnasio__portada {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; align-items: center; overflow: hidden;
+  padding: 1.5rem 1.25rem; border-radius: 20px; border: 1px solid light-dark(#d9e6ef, var(--color-borde));
+  background: linear-gradient(115deg, light-dark(#e6f0f8, var(--color-info-fondo)), light-dark(#f7fafc, var(--color-info-fondo)) 70%);
+}
+.ficha-gimnasio__portada--foto { grid-template-columns: minmax(0, 1fr); align-items: end; min-height: clamp(13rem, 32vw, 20rem); border: 0; color: #fff; }
+.ficha-gimnasio__imagen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ficha-gimnasio__portada--foto::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgb(4 22 38 / 12%) 0%, rgb(4 22 38 / 55%) 40%, rgb(4 22 38 / 88%) 100%);
+}
+.ficha-gimnasio__titulo { position: relative; z-index: 1; min-width: 0; }
+.ficha-gimnasio__portada--foto h1 { color: #fff; text-shadow: 0 1px 12px rgb(4 22 38 / 55%); }
+.ficha-gimnasio__portada--foto .ficha-establecimiento__direccion,
+.ficha-gimnasio__portada--foto .ficha-establecimiento__direccion .icono { color: rgb(255 255 255 / 90%); }
+.ficha-gimnasio__portada--foto .ficha-establecimiento__categoria { color: #fff; background: rgb(255 255 255 / 18%); border-color: rgb(255 255 255 / 35%); }
+/* La calificación en Google y si está abierto, juntos bajo la dirección (revisión del PO del 01-12-2026). */
+.ficha-gimnasio__estados { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0 0; }
+.ficha-gimnasio__estado { padding: 0.25rem 0.7rem; border-radius: 999px; background: var(--color-superficie); }
+.ficha-gimnasio__portada--foto .ficha-gimnasio__estado { box-shadow: 0 2px 10px rgb(4 22 38 / 25%); }
+
+.ficha-gimnasio__acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ficha-gimnasio__acciones .boton { gap: 0.4rem; }
+
+.ficha-gimnasio__cuerpo, .ficha-gimnasio__principal, .ficha-gimnasio__lateral { display: grid; gap: 1.25rem; align-content: start; min-width: 0; }
+.ficha-gimnasio h2 { margin: 0 0 0.85rem; font-size: 1.1rem; }
+@media (min-width: 60rem) {
+  .ficha-gimnasio__cuerpo { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; }
+}
+.ficha-gimnasio__descripcion { margin: 0; line-height: 1.6; white-space: pre-line; }
+.ficha-gimnasio__nota { display: flex; gap: 0.35rem; align-items: flex-start; margin: 0.75rem 0 0; font-size: 0.82rem; color: var(--color-texto-secundario); }
+.ficha-gimnasio__nota .icono { flex: none; margin-top: 0.1rem; }
+
+.galeria-gimnasio { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr)); gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.galeria-gimnasio__miniatura {
+  display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; overflow: hidden; cursor: zoom-in;
+  aspect-ratio: 4 / 3; background: var(--color-superficie-suave);
+}
+.galeria-gimnasio__miniatura img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 200ms var(--curva-salida, ease-out); }
+.galeria-gimnasio__miniatura:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .galeria-gimnasio__miniatura:hover img { transform: scale(1.04); }
+}
+.visor-fotos { display: grid; gap: 0.75rem; margin: 0; }
+.visor-fotos img { display: block; width: 100%; max-height: 70vh; object-fit: contain; border-radius: 12px; background: #0b1b2b; }
+.visor-fotos__controles { display: flex; justify-content: space-between; gap: 0.5rem; }
+
+.planes-gimnasio { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.planes-gimnasio li {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 0.9rem;
+  border: 1px solid var(--color-borde); border-radius: 12px;
+}
+.planes-gimnasio li > div { display: grid; gap: 0.15rem; min-width: 0; }
+.planes-gimnasio li > div span { font-size: 0.82rem; color: var(--color-texto-secundario); }
+.planes-gimnasio__precio { flex: none; font-size: 1.05rem; font-weight: 700; color: var(--color-primario-oscuro); }
+
+.horario-gimnasio { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.horario-gimnasio th, .horario-gimnasio td { padding: 0.45rem 0.6rem; text-align: left; border-bottom: 1px solid var(--color-borde); }
+.horario-gimnasio th { font-weight: 600; }
+.horario-gimnasio td { text-align: right; }
+.horario-gimnasio tr:last-child th, .horario-gimnasio tr:last-child td { border-bottom: 0; }
+.horario-gimnasio__hoy th, .horario-gimnasio__hoy td { background: light-dark(#eef5fb, var(--color-info-fondo)); font-weight: 700; }
+.horario-gimnasio__marca { font-weight: 600; color: var(--color-primario); }
+.horario-gimnasio__cerrado { color: var(--color-texto-secundario); }
+
+.contacto-gimnasio { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.contacto-gimnasio li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.65rem; align-items: center; }
+.contacto-gimnasio .icono { grid-row: span 2; color: var(--color-primario); }
+.contacto-gimnasio__tipo { font-size: 0.75rem; color: var(--color-texto-secundario); }
+.contacto-gimnasio a { font-weight: 600; overflow-wrap: anywhere; text-underline-offset: 0.2em; }
+.ficha-gimnasio__mapas { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0.75rem 0 0; }
+.ficha-establecimiento__ubicacion .ficha-establecimiento__direccion { margin-top: 0.75rem; }
 @media (prefers-reduced-motion: reduce) {
-  .asociado__flecha { transition: none; }
+  .galeria-gimnasio__miniatura img { transition: none; }
 }
+
+/* Revisión del PO del 01-12-2026: la columna principal de la ficha ya no queda vacía. Arriba, el resumen con la
+   calificación en Google (número grande y estrellas), el tipo de lugar y cómo está hoy; más abajo, los profesionales de
+   FitSearch cercanos. En la lista, la calificación y el tipo van bajo el nombre. */
+.resumen-gimnasio { display: grid; gap: 1rem; }
+.resumen-gimnasio__nota { display: flex; align-items: center; gap: 0.85rem; }
+.resumen-gimnasio__numero { font-size: 2.6rem; line-height: 1; font-weight: 800; letter-spacing: -0.03em; color: var(--color-texto); }
+.resumen-gimnasio__nota p { margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--color-texto-secundario); }
+.resumen-gimnasio__sin-nota { display: flex; align-items: center; gap: 0.4rem; margin: 0; color: var(--color-texto-secundario); }
+.resumen-gimnasio__sin-nota .icono { color: #f5a524; }
+.resumen-gimnasio__datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 0.6rem; margin: 0; }
+.resumen-gimnasio__datos > div { min-width: 0; padding: 0.7rem 0.85rem; border-radius: 12px; background: var(--color-superficie-suave); }
+.resumen-gimnasio__datos dt { font-size: 0.75rem; color: var(--color-texto-secundario); }
+.resumen-gimnasio__datos dd { margin: 0.15rem 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.resumen-gimnasio__abierto { color: var(--color-exito); }
+.resumen-gimnasio__cerrado { color: var(--color-texto-secundario); }
+.resumen-gimnasio__enlaces { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1rem; margin: 0; }
+.resumen-gimnasio__fecha { font-size: 0.75rem; color: var(--color-texto-secundario); }
+.ficha-gimnasio__bajada { margin: -0.45rem 0 0.85rem; font-size: 0.85rem; color: var(--color-texto-secundario); }
+.ficha-establecimiento__profesionales > .boton-texto { display: inline-flex; align-items: center; gap: 0.25rem; margin-top: 0.75rem; }
+.ficha-gimnasio__aviso {
+  display: flex; gap: 0.4rem; align-items: flex-start; margin: 0; padding: 0.75rem 0.9rem; border-radius: 12px;
+  font-size: 0.82rem; line-height: 1.5; color: var(--color-texto-secundario); background: var(--color-superficie-suave);
+}
+.ficha-gimnasio__aviso .icono { flex: none; margin-top: 0.1rem; }
+.tarjeta-establecimiento__google { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.75rem; }
+.tarjeta-establecimiento__tipo { font-size: 0.8rem; color: var(--color-texto-secundario); }
+
+/* Reseñas del gimnasio (revisión del PO del 01-12-2026): las de FitSearch, como en la ficha del profesional, y el acceso
+   a las de Google bajo el resumen. */
+.ficha-gimnasio__resenas .ficha__seccion { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.ficha-gimnasio__google {
+  display: flex; gap: 0.5rem; align-items: flex-start; margin: 0.9rem 0 0; padding: 0.75rem 0.9rem; border-radius: 12px;
+  font-size: 0.88rem; line-height: 1.5; color: var(--color-texto); background: var(--color-superficie-suave);
+}
+.ficha-gimnasio__google .icono { flex: none; margin-top: 0.15rem; color: var(--color-primario); }
+.ficha-gimnasio__google a { font-weight: 600; }
+.calificacion-fitsearch .icono { color: var(--color-primario-vivo, #1a73e8); }

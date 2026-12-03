@@ -18,7 +18,9 @@ const recordatorios = require(path.join(base, 'src/services/recordatorio.service
 const avisos = require(path.join(base, 'src/services/aviso.service'));
 const correo = require(path.join(base, 'src/services/correo.service'));
 const { fechaEnChile, sumarDias, lunesDeLaSemana } = require(path.join(base, 'src/utils/fechaChile'));
+const { digitoVerificador } = require(path.join(base, 'src/utils/rut'));
 
+const marca = Date.now();
 const creados = [];
 const comprobaciones = [];
 const token = (u) => jwt.sign({ rol: u.rol.nombre, versionSesion: 0 }, process.env.JWT_SECRET, { subject: String(u.id), expiresIn: '10m' });
@@ -49,12 +51,16 @@ console.error = (texto, ...resto) => (/\[(recordatorio|aviso)\]/.test(String(tex
 (async () => {
   try {
     async function crear(rol, modalidad = 'ambas') {
+      const cuerpoRut = `9${String(marca).slice(-6)}${creados.length}`;
       const u = await prisma.usuario.create({
         data: {
           nombre: `Prueba mejoras ${rol} ${creados.length}`,
-          correo: `qa-mejoras-${Date.now()}-${creados.length}@example.test`,
+          correo: `qa-mejoras-${marca}-${creados.length}@example.test`,
           rolConfirmado: true,
           rol: { connect: { nombre: rol } },
+          ...(rol === 'usuario' && {
+            datosCuenta: { create: { rut: `${cuerpoRut}-${digitoVerificador(cuerpoRut)}` } },
+          }),
           ...(rol === 'profesional' && {
             profesional: { create: { especialidad: 'Nutrición', comuna: 'Ñuñoa', modalidad, ubicacionLat: -33.45, ubicacionLng: -70.6 } },
           }),

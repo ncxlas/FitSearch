@@ -6,11 +6,14 @@ import Icono from '../Icono.jsx';
 import { formatearNumero } from '../../services/formato.js';
 import {
   actualizarPersonalizado, crearPersonalizado, elegirPlan, eliminarPersonalizado, guardarMetaPeso, obtenerPlan, quitarMetaPeso, anotarPeso, borrarPeso,
+  listarPlanesComida,
 } from '../../services/comidas.service.js';
 import MetaPeso from './MetaPeso.jsx';
 import HistorialPeso from './HistorialPeso.jsx';
 import PlanesPersonalizados from './PlanesPersonalizados.jsx';
 import { Reparto } from './RepartoMacros.jsx';
+import { ComparacionConComidas, EtiquetasReparto, MarcaCompatible } from './Compatibilidad.jsx';
+import { planComidasEnUso, planesDeMacros } from './compatibilidadPlanes.js';
 import { decimal } from './planComun.js';
 import './PlanAlimentacion.css';
 
@@ -70,14 +73,23 @@ function textoCalorias(kcal, kcalBase, { ajusteCalorias, ajusteKcal, ritmoSemana
 
 // Plan de macronutrientes de Comidas (11-11-2026, antes «Plan de alimentación»; renombrado en SC-44; pedido del PO): por defecto, el de la meta del perfil; o uno de la lista
 // de planes personalizados. Incluye la meta de peso, que ajusta las calorías. Al cambiar algo se avisa a la página para
-// que el resumen del día use el plan nuevo.
-export default function PlanAlimentacion({ alGuardar }) {
+// que el resumen del día use el plan nuevo. Si hay un plan de comidas en uso, muestra si encaja con el plan de
+// macronutrientes y marca los planes compatibles (03-12-2026).
+export default function PlanAlimentacion({ alGuardar, alVerComidas }) {
   const [estado, setEstado] = useState({ cargando: true });
   const [intento, setIntento] = useState(0);
   const [modo, setModo] = useState('meta');
   const [editor, setEditor] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
+  const [planComidas, setPlanComidas] = useState(null);
+
+  // El plan de comidas en uso solo sirve para comparar: si no carga, la pestaña se muestra igual.
+  useEffect(() => {
+    let activo = true;
+    listarPlanesComida().then((datos) => activo && setPlanComidas(planComidasEnUso(datos))).catch(() => {});
+    return () => { activo = false; };
+  }, []);
 
   useEffect(() => {
     let activo = true;
@@ -140,6 +152,21 @@ export default function PlanAlimentacion({ alGuardar }) {
     setMensaje(null);
   };
   const mensajeDe = (zona) => (mensaje?.zona === zona ? <Alerta tipo={mensaje.tipo}>{mensaje.texto}</Alerta> : null);
+  const usarPlanDeMeta = () => ejecutar('plan', () => elegirPlan({ tipo: 'meta' }), 'Listo: desde hoy usas el plan según tu meta.');
+  // Abre el editor de un plan personalizado con el reparto del plan de comidas en uso y lleva la vista hasta él.
+  const crearDesdeComidas = () => {
+    setModo('personalizado');
+    setMensaje(null);
+    setEditor({ id: null, nombre: `Para ${planComidas.nombre}`.slice(0, planes.nombrePersonalizado.max), porcentajes: planComidas.reparto });
+    const suave = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById('titulo-plan')?.scrollIntoView?.({ behavior: suave ? 'smooth' : 'auto', block: 'start' });
+  };
+  // Desde la comparación: usa el plan que encaja y muestra su lista (la de la meta o la de personalizados).
+  const usarDesdeComparacion = (otro) => {
+    setModo(otro.clave === 'meta' ? 'meta' : 'personalizado');
+    setEditor(null);
+    return otro.clave === 'meta' ? usarPlanDeMeta() : acciones.usar(otro.propio);
+  };
   const vigente = plan.tipo === 'personalizado'
     ? `Usas ${plan.nombre ? `«${plan.nombre}»` : 'un plan personalizado'} desde el ${diaYMes.format(new Date(`${plan.desde}T00:00:00Z`))}.`
     : 'Usas el plan según tu meta.';
@@ -176,10 +203,14 @@ export default function PlanAlimentacion({ alGuardar }) {
               <p className="texto-secundario plan__por-que">{porQue(meta.valor, meta.ritmoSemanalKg)}</p>
             </div>
             <Reparto porcentajes={recomendado.porcentajes} kcal={recomendado.kcal} />
+            <p className="etiquetas-reparto plan__etiquetas">
+              <EtiquetasReparto porcentajes={recomendado.porcentajes} />
+              <MarcaCompatible planComidas={planComidas} porcentajes={recomendado.porcentajes} />
+            </p>
             {plan.tipo === 'personalizado' && (
               <div className="plan__acciones">
                 <button type="button" className="boton boton--principal boton--compacto" disabled={guardando}
-                  onClick={() => ejecutar('plan', () => elegirPlan({ tipo: 'meta' }), 'Listo: desde hoy usas el plan según tu meta.')}>
+                  onClick={usarPlanDeMeta}>
                   {guardando ? 'Guardando…' : 'Usar el plan de mi meta'}
                 </button>
                 <p className="texto-secundario">Deja de usar «{plan.nombre ?? 'tu plan personalizado'}» desde hoy.</p>
@@ -187,10 +218,17 @@ export default function PlanAlimentacion({ alGuardar }) {
             )}
           </>
         ) : (
-          <PlanesPersonalizados datos={datos} guardando={guardando} editor={editor} setEditor={setEditor} acciones={acciones} />
+          <PlanesPersonalizados datos={datos} guardando={guardando} editor={editor} setEditor={setEditor} acciones={acciones} planComidas={planComidas} />
         )}
         {mensajeDe('plan')}
       </section>
+
+      {planComidas && (
+        <ComparacionConComidas
+          planComidas={planComidas} macros={planesDeMacros(datos)} guardando={guardando} puedeCrear={datos.personalizados.length < datos.maxPersonalizados}
+          alUsar={usarDesdeComparacion} alCrear={crearDesdeComidas} alVerComidas={alVerComidas}
+        />
+      )}
 
       <MetaPeso datos={datos} guardando={guardando} acciones={acciones} mensaje={mensajeDe('peso')} />
       <HistorialPeso datos={datos} guardando={guardando} acciones={acciones} mensaje={mensajeDe('historial')} />

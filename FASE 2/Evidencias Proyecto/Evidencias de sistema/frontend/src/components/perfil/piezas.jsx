@@ -9,7 +9,7 @@ export function PieAsistente({ onVolver, textoVolver = 'Volver', textoPrincipal 
         ? <button type="button" className="boton-texto" onClick={onVolver}><Icono nombre="flechaIzquierda" tamano={18} /> {textoVolver}</button>
         : <span />}
       <button type="submit" className="boton boton--principal boton--compacto" disabled={enviando}>
-        {enviando ? 'Guardando…' : <>{textoPrincipal} <Icono nombre="flecha" tamano={18} /></>}
+        {enviando ? 'Guardando…' : <>{textoPrincipal}</>}
       </button>
     </div>
   );

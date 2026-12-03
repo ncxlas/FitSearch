@@ -1,4 +1,4 @@
-.inicio { gap: 1.25rem; grid-template-areas: "hero" "accesos" "especialidades" "panel" "destacados" "banner"; }
+.inicio { gap: 1.25rem; grid-template-areas: "hero" "especialidades" "panel" "destacados" "banner"; }
 .inicio__hero { isolation: isolate; grid-template-columns: 1fr; display: block; padding: 2.5rem 1.4rem; min-height: 21rem; background: #073b58; border-radius: 20px; }
 .inicio__foto { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; object-position: 70% calc(20% + var(--desplazamiento-hero, 0px)); }
 .inicio__hero::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(90deg, #073b58, rgb(7 59 88 / 91%) 25%, rgb(7 59 88 / 75%) 55%, rgb(7 59 88 / 15%)); }
@@ -13,17 +13,7 @@
 .inicio__hero .buscador-hero { max-width: 33rem; min-height: 3.7rem; box-shadow: 0 5px 20px rgb(0 0 0 / 10%); }
 .inicio__hero .buscador-hero input { font-size: 0.85rem; }
 .inicio__hero .buscador-hero button { width: 2.9rem; height: 2.9rem; }
-.inicio__accesos { gap: 0.6rem; }
-.inicio__accesos > h2 { font-size: 0.9rem; color: light-dark(#4e6a7d, var(--color-texto-secundario)); }
-.accesos-rapidos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
-.acceso-rapido { min-height: 6.5rem; border-color: transparent; border-radius: 18px; background: light-dark(#fff, var(--color-superficie)); }
-.acceso-rapido__icono { color: light-dark(#075583, var(--color-primario)); background: light-dark(#eaf5fc, var(--color-info-fondo)); }
-.acceso-rapido--asistente .acceso-rapido__icono { color: light-dark(#075583, var(--color-primario)); background: light-dark(#eaf5fc, var(--color-info-fondo)); }
-.acceso-rapido--proximamente { min-height: 0; padding: 0.65rem; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 0.45rem; background: light-dark(#f7fafc, var(--color-info-fondo)); color: light-dark(#587084, var(--color-texto-secundario)); border: 1px dashed light-dark(#dce8f0, var(--color-borde)); }
-.acceso-rapido--proximamente .acceso-rapido__icono { width: auto; height: auto; background: none; }
-.acceso-rapido--proximamente .acceso-rapido__icono .icono { width: 18px; height: 18px; }
-.acceso-rapido--proximamente .etiqueta-proximamente { margin: 0; }
-.inicio__especialidades { grid-area: especialidades; min-width: 0; padding: 1.2rem; border-radius: 20px; background: light-dark(#fff, var(--color-superficie)); }
+.inicio__especialidades { grid-area: especialidades; container: especialidades / inline-size; min-width: 0; padding: 1.2rem; border-radius: 20px; background: light-dark(#fff, var(--color-superficie)); }
 .inicio__especialidades .inicio__titulo-seccion { flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .inicio__especialidades h2, .inicio__destacados h2 { color: light-dark(#10273a, var(--color-primario)); font-size: 1.25rem; letter-spacing: -0.035em; }
 .inicio__especialidades .enlace-panel { font-size: 0.72rem; }
@@ -47,15 +37,19 @@
 .inicio .banner-asistente h2 { font-size: 1.25rem; color: light-dark(#10273a, var(--color-primario)); letter-spacing: -0.035em; }
 .inicio .banner-asistente .boton { border-radius: 999px; background: #075583; box-shadow: none; }
 
-/* Carruseles en celular (11-11-2026): accesos rápidos, especialidades y profesionales destacados se deslizan hacia la
-   derecha, encajando en cada tarjeta, y la siguiente asoma por el borde para invitar a desplazar. Llegan hasta el borde
-   de su panel (--carrusel-margen es el relleno que recorren) y la primera tarjeta queda alineada con el título. Desde
-   40rem vuelve cada grilla. Es desplazamiento nativo: no captura el gesto vertical ni cambia la navegación por teclado. */
+/* Los carruseles admiten desplazamiento nativo. Las especialidades se ajustan al ancho de su panel. */
 .inicio > * { min-width: 0; }
-/* Accesos: dos tarjetas y media a la vista en 375 px, para que la flecha quede sobre la que asoma. */
-.inicio__accesos { --carrusel-margen: 1rem; --carrusel-ancho: 8.5rem; }
-.inicio__especialidades, .inicio__destacados { --carrusel-margen: 1.2rem; --carrusel-ancho: 82%; }
-.inicio__destacados { --carrusel-ancho: 78%; }
+.inicio__destacados { --carrusel-margen: 1.2rem; --carrusel-ancho: 78%; }
+.inicio .carrusel-siempre { gap: 0.75rem; }
+@media (min-width: 40rem) {
+  .inicio__destacados { --carrusel-ancho: calc((100% - 0.75rem) / 2); }
+}
+@media (min-width: 64rem) {
+  .inicio__destacados { --carrusel-ancho: calc((100% - 1.5rem) / 3); }
+}
+@media (min-width: 90rem) {
+  .inicio__destacados { --carrusel-ancho: calc((100% - 2.25rem) / 4); }
+}
 @media (max-width: 39.99rem) {
   .inicio .carrusel-movil {
     display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: var(--carrusel-ancho); gap: 0.75rem;
@@ -64,7 +58,6 @@
     scrollbar-width: thin; scrollbar-color: #c9d8e3 transparent;
   }
   .inicio .carrusel-movil > * { min-width: 0; scroll-snap-align: start; }
-  .inicio .accesos-rapidos .acceso-rapido { min-height: 7rem; }
 }
 /* Con el dedo no se necesita la barra de desplazamiento: la tarjeta que asoma ya indica que hay más. */
 @media (max-width: 39.99rem) and (pointer: coarse) {
@@ -75,15 +68,11 @@
   .inicio__hero { min-height: 23rem; padding: 3rem 2.2rem; }
   .inicio__hero-texto { max-width: 62%; }
   .inicio__hero::before { background: linear-gradient(90deg, #073b58, rgb(7 59 88 / 93%) 27%, rgb(7 59 88 / 55%) 57%, transparent 78%); }
-  .accesos-rapidos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .acceso-rapido:not(.acceso-rapido--proximamente) { flex-direction: row; align-items: center; justify-content: flex-start; min-height: 5rem; padding: 1rem; text-align: left; gap: 0.8rem; }
-  .acceso-rapido:not(.acceso-rapido--proximamente) .acceso-rapido__nombre { flex: 1; }
-  .acceso-rapido__flecha { margin-top: 0; }
   .inicio__panel { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
   .inicio__lista-destacados { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 75rem) {
-  .inicio { grid-template-columns: minmax(0, 1fr) 18rem; grid-template-areas: "hero hero" "accesos accesos" "especialidades panel" "destacados panel" "banner banner"; grid-template-rows: none; }
+  .inicio { grid-template-columns: minmax(0, 1fr) 18rem; grid-template-areas: "hero hero" "especialidades panel" "destacados panel" "banner banner"; grid-template-rows: none; }
   .inicio__hero { min-height: 24rem; padding: 3rem; }
   .inicio__hero-texto { max-width: 57%; }
   .inicio__panel { grid-template-columns: 1fr; }
@@ -95,7 +84,7 @@
 }
 
 /* El inicio prioriza la actividad diaria y mantiene la búsqueda siempre a mano. */
-.inicio { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "panel" "accesos" "especialidades" "destacados" "banner"; }
+.inicio { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "panel" "especialidades" "destacados" "banner"; }
 .inicio__hero { min-height: 0; padding: 1.6rem; }
 .inicio__hero-texto { max-width: 40rem; }
 .inicio__hero-pregunta { font-size: clamp(1.65rem, 2.5vw, 2.35rem); }
@@ -141,24 +130,17 @@
 }
 .inicio__citas .agenda--compacta .agenda__tarjeta h3 { margin: .3rem 0; font-size: .9rem; }
 .inicio__citas .agenda--compacta .agenda__tarjeta p { margin: .25rem 0 0; font-size: .75rem; line-height: 1.4; overflow-wrap: anywhere; }
-.inicio__accesos { margin-top: .25rem; }
 @media (min-width: 40rem) {
   .inicio__hero { padding: 1.5rem 2rem; }
   .inicio__hero-texto { max-width: 65%; }
+  /* Sin «Tu objetivo actual» (28-11-2026) el panel tiene dos tarjetas: las citas con los documentos y el progreso. */
   .inicio__panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .inicio__panel > :last-child { grid-column: 1 / -1; }
 }
 @media (min-width: 64rem) {
-  .inicio__panel { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .inicio__panel > :last-child { grid-column: auto; }
   .inicio__panel > .panel-tarjeta { height: 100%; display: flex; flex-direction: column; }
   .inicio__panel > .panel-tarjeta > .enlace-panel { margin-top: auto; padding-top: 1rem; }
-  .accesos-rapidos { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .accesos-rapidos, .inicio__lista-destacados { align-items: stretch; grid-auto-rows: 1fr; }
-  .inicio .accesos-rapidos > li, .inicio__lista-destacados > * { height: 100%; }
-  .inicio .acceso-rapido:not(.acceso-rapido--proximamente) { flex-direction: column; justify-content: center; text-align: center; gap: .5rem; padding: .85rem .5rem; min-height: 6rem; }
-  .inicio .acceso-rapido__flecha { display: none; }
-  .inicio .acceso-rapido__nombre { font-size: .8rem; }
+  .inicio__lista-destacados { align-items: stretch; grid-auto-rows: 1fr; }
+  .inicio__lista-destacados > * { height: 100%; }
   .inicio__hero-texto > p { max-width: 34rem; }
 }
 @media (max-width: 23rem) {

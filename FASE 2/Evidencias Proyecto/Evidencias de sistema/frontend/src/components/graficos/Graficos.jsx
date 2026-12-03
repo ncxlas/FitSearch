@@ -44,7 +44,7 @@ export function ColumnasApiladas({ grupos, series, etiqueta, titulo, tituloTabla
   const tope = topeLimpio(Math.max(...totales, 1));
   const marcas = [0, tope / 2, tope];
   return (
-    <figure className={`columnas${grupos.length >= 8 ? ' columnas--densas' : ''}`} style={{ '--columnas': grupos.length }}>
+    <figure className={`columnas${grupos.length >= 8 ? ' columnas--densas' : grupos.length >= 5 ? ' columnas--varias' : ''}`} style={{ '--columnas': grupos.length }}>
       <div className="columnas__plano">
         <div className="columnas__eje" aria-hidden="true">
           {marcas.map((m) => <span key={m} style={{ bottom: `${(m / tope) * 100}%` }}>{formatearNumero(m)}</span>)}
@@ -120,5 +120,62 @@ export function Barras({ filas, etiquetaLector, formato = formatearNumero }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+// Línea de una sola serie (02-12-2026), para lo que cambia en el tiempo: preguntas por día, total de cuentas. Sin
+// leyenda (el título dice qué se mide); el último valor va escrito junto a su punto y el resto aparece al pasar el
+// mouse, al enfocar o al tocar. puntos: [{ clave, etiqueta, titulo, valor, actual? }].
+export function Linea({ puntos, nombre, color = 'var(--serie-azul)', unidad = ['registro', 'registros'], tituloTabla, encabezado = 'Fecha' }) {
+  const n = puntos.length;
+  if (!n) return null;
+  const tope = topeLimpio(Math.max(...puntos.map((p) => p.valor), 1));
+  const marcas = [0, tope / 2, tope];
+  const x = (i) => ((i + 0.5) / n) * 100;
+  const y = (valor) => 100 - (valor / tope) * 100;
+  const camino = puntos.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(2)} ${y(p.valor).toFixed(2)}`).join(' ');
+  const relleno = `${camino} L${x(n - 1).toFixed(2)} 100 L${x(0).toFixed(2)} 100 Z`;
+  const ultimo = puntos.at(-1);
+  const posicionFinal = { left: `${x(n - 1)}%`, bottom: `${100 - y(ultimo.valor)}%` };
+  // Nombres del eje: con muchos puntos, uno sí y otro no; en poco ancho, desde 5 puntos (el detalle sigue en la ayuda).
+  const densidad = n >= 10 ? ' linea--densa' : n >= 5 ? ' linea--media' : '';
+  return (
+    <figure className={`linea${densidad}`} style={{ '--columnas': n, '--color-serie': color }}>
+      <div className="columnas__plano">
+        <div className="columnas__eje" aria-hidden="true">
+          {marcas.map((m) => <span key={m} style={{ bottom: `${(m / tope) * 100}%` }}>{formatearNumero(m)}</span>)}
+        </div>
+        <div className="linea__area">
+          {marcas.map((m) => <i key={m} className="columnas__guia" style={{ bottom: `${(m / tope) * 100}%` }} aria-hidden="true" />)}
+          <svg className="linea__trazo" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <path className="linea__relleno" d={relleno} />
+            <path d={camino} vectorEffect="non-scaling-stroke" />
+          </svg>
+          <i className="linea__final" style={posicionFinal} aria-hidden="true" />
+          <span className="linea__valor" style={posicionFinal} aria-hidden="true">{formatearNumero(ultimo.valor)}</span>
+          <div className="linea__zonas">
+            {puntos.map((p) => (
+              <div key={p.clave} className={`columna linea__zona${p.actual ? ' columna--actual' : ''}`} tabIndex={0}
+                aria-label={`${p.titulo}: ${formatearNumero(p.valor)} ${p.valor === 1 ? unidad[0] : unidad[1]}`}>
+                <i className="linea__cruz" aria-hidden="true" />
+                <i className="linea__punto" style={{ bottom: `${100 - y(p.valor)}%` }} aria-hidden="true" />
+                <span className="columna__etiqueta" aria-hidden="true">{p.etiqueta}</span>
+                <span className="columna__ayuda" role="tooltip" aria-hidden="true">
+                  <strong>{p.titulo}{p.actual ? ' (en curso)' : ''}</strong>
+                  <span><i className="muestra-serie" />{nombre}<b className="cifra">{formatearNumero(p.valor)}</b></span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="solo-lector">
+        <table>
+          <caption>{tituloTabla}</caption>
+          <thead><tr><th scope="col">{encabezado}</th><th scope="col">{nombre}</th></tr></thead>
+          <tbody>{puntos.map((p) => <tr key={p.clave}><th scope="row">{p.titulo}</th><td>{p.valor}</td></tr>)}</tbody>
+        </table>
+      </div>
+    </figure>
   );
 }

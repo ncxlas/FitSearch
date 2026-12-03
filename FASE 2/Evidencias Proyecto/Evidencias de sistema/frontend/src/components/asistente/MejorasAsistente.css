@@ -98,7 +98,8 @@
 .resumen-ia__boton { justify-self: start; gap: 0.35rem; }
 
 /* ¿Te sirvió? */
-.valoracion-ia { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; margin-top: 0.15rem; }
+.valoracion-ia { display: grid; gap: 0.4rem; margin-top: 0.15rem; }
+.valoracion-ia__fila { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; }
 .valoracion-ia__pregunta, .valoracion-ia__gracias { font-size: 0.76rem; color: var(--color-texto-secundario); }
 .valoracion-ia__pregunta { margin-right: 0.15rem; }
 .valoracion-ia__gracias { margin-left: 0.3rem; }
@@ -141,3 +142,26 @@
   .burbuja--en-vivo .burbuja__cuerpo > :is(p, ul):last-of-type::after { animation: none; }
   .resumen-ia__barra span, .opcion-ia, .chip-filtro, .valoracion-ia__boton { transition: none; }
 }
+
+/* Gimnasios recomendados (revisión del PO del 01-12-2026): la misma tarjeta de los profesionales, con el ícono del
+   gimnasio en vez de la foto, su calificación en Google y si está abierto ahora. */
+.gimnasio-ia__icono { color: light-dark(#075583, var(--color-primario)); background: var(--color-info-fondo); }
+.gimnasio-ia .profesional-ia__linea { flex-wrap: wrap; }
+.gimnasio-ia__tipo { font-size: 0.8rem; }
+.gimnasio-ia .estado-horario { font-size: 0.82rem; }
+
+/* «No me sirvió» con motivo y comentario (revisión del PO del 02-12-2026). */
+.valoracion-ia__gracias .boton-texto { font-size: inherit; }
+.valoracion-ia__motivo {
+  display: grid; gap: 0.5rem; padding: 0.7rem 0.8rem; border-radius: var(--radio-control); border: 1px solid var(--color-borde);
+  background: var(--color-superficie-suave);
+}
+.burbuja__cuerpo .valoracion-ia__titulo { margin: 0; font-size: 0.85rem; font-weight: 700; }
+.valoracion-ia__titulo span { font-weight: 400; color: var(--color-texto-secundario); }
+.valoracion-ia__motivos { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.valoracion-ia__motivo .campo { margin: 0; }
+.burbuja__cuerpo .valoracion-ia__aviso { margin: 0; font-size: 0.74rem; color: var(--color-texto-secundario); }
+.valoracion-ia__acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+
+/* Revisión del PO del 02-12-2026: botón para volver a la sección a la que llevó el asistente. */
+.destino-ia { justify-self: start; gap: 0.35rem; margin-top: 0.15rem; }

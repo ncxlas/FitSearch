@@ -1,0 +1,104 @@
+/* «Mis documentos» (SC-49): página, recuadro del Inicio, formulario y documentos en el chat. */
+.mis-documentos { display: grid; gap: 1.25rem; }
+.mis-documentos__cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+.mis-documentos__cabecera h1 { margin: 0 0 0.35rem; }
+.mis-documentos__cabecera p { max-width: 42rem; margin: 0; }
+.mis-documentos__filtros { display: grid; gap: 0.75rem; }
+.mis-documentos__buscar { position: relative; display: block; max-width: 26rem; }
+.mis-documentos__buscar .icono { position: absolute; top: 50%; left: 0.8rem; color: var(--color-texto-secundario); transform: translateY(-50%); }
+.mis-documentos__buscar input { padding-left: 2.4rem; }
+.mis-documentos__tipos { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.mis-documentos__grupo h2 { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.6rem; font-size: 1.05rem; }
+.mis-documentos__grupo h2 span { min-width: 1.5rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--color-info-fondo); color: var(--color-primario); font-size: 0.75rem; text-align: center; }
+.mis-documentos__lista { display: grid; gap: 0.6rem; }
+@media (min-width: 64rem) { .mis-documentos__lista { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.documento {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 0.75rem; padding: 0.9rem;
+  border: 1px solid var(--color-borde); border-radius: 14px; background: var(--color-superficie);
+}
+.documento--compacta { padding: 0.6rem 0.7rem; border-radius: 12px; }
+.documento__icono { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 12px; color: var(--color-primario); background: var(--color-info-fondo); }
+.documento--compacta .documento__icono { width: 2.1rem; height: 2.1rem; border-radius: 10px; }
+.documento__icono--receta { color: #8a3ab9; background: light-dark(#f3e8fb, rgb(138 58 185 / 22%)); }
+.documento__icono--licencia { color: #b45309; background: light-dark(#fdf0dc, rgb(180 83 9 / 22%)); }
+.documento__icono--examen { color: #0f766e; background: light-dark(#dcf5f1, rgb(15 118 110 / 22%)); }
+.documento__datos { min-width: 0; }
+.documento__tipo { margin: 0; color: var(--color-texto-secundario); font-size: 0.75rem; font-weight: 600; }
+.documento__origen { font-weight: 400; }
+.documento__titulo { margin: 0.1rem 0 0.2rem; font-size: 0.98rem; overflow-wrap: anywhere; }
+.documento--compacta .documento__titulo { font-size: 0.9rem; }
+.documento__detalle { display: flex; flex-wrap: wrap; gap: 0.2rem 0.75rem; margin: 0; color: var(--color-texto-secundario); font-size: 0.8rem; }
+.documento__nota { margin: 0.35rem 0 0; font-size: 0.85rem; }
+.documento__acciones { display: flex; align-items: center; gap: 0.3rem; }
+.documento--compacta .documento__acciones .boton { padding-inline: 0.7rem; }
+.documento__confirmar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; grid-column: 1 / -1; padding-top: 0.6rem; border-top: 1px solid var(--color-borde); }
+.documento__confirmar p { flex-basis: 100%; margin: 0; font-size: 0.85rem; }
+
+.documentos-recientes { display: grid; gap: 0.6rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--color-borde); }
+.documentos-recientes h2 { display: flex; align-items: center; gap: 0.5rem; }
+.documentos-recientes p { margin: 0; font-size: 0.85rem; }
+.documentos-recientes__lista { display: grid; gap: 0.45rem; }
+.documentos-recientes__subir { justify-self: start; }
+
+.subir-documento { display: grid; gap: 0.9rem; }
+.subir-documento__archivo { display: grid; gap: 0.35rem; }
+.subir-documento__archivo input[type='file'] { padding: 0.6rem; border: 1px dashed var(--color-borde-fuerte, var(--color-borde)); border-radius: var(--radio-control, 10px); background: var(--color-superficie-suave); font: inherit; }
+.subir-documento__elegido { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.85rem; overflow-wrap: anywhere; }
+.subir-documento__fila { display: grid; gap: 0.75rem; }
+@media (min-width: 36rem) { .subir-documento__fila { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.subir-documento__acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.6rem; }
+
+.documento-adjunto { display: grid; gap: 0.6rem; min-width: min(18rem, 100%); padding: 0.75rem; border: 1px solid var(--color-borde); border-radius: 12px; background: var(--color-superficie); color: var(--color-texto); }
+.documento-adjunto__cabecera { display: flex; align-items: center; gap: 0.6rem; }
+.documento-adjunto__cabecera .documento__icono { width: 2.2rem; height: 2.2rem; }
+.documento-adjunto__titulo { display: grid; min-width: 0; }
+.documento-adjunto__titulo small { color: var(--color-texto-secundario); font-size: 0.75rem; }
+.documento-adjunto__titulo strong { overflow-wrap: anywhere; }
+.documento-adjunto__acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.documento-adjunto__guardado { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--color-exito); font-size: 0.85rem; font-weight: 600; }
+.documento__confirmar .boton--peligro { background: var(--color-relleno-error, var(--color-error)); color: #fff; box-shadow: none; }
+
+/* Los filtros por tipo usan las mismas píldoras que Profesionales (aquí se definen por si esa pantalla no se cargó). */
+.mis-documentos__tipos .chip {
+  display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0.3rem 0.75rem; border: 1px solid light-dark(#bfd6e5, var(--color-borde));
+  border-radius: 999px; font: inherit; font-size: 0.82rem; font-weight: 500; color: var(--color-primario); background: var(--color-info-fondo); cursor: pointer;
+}
+.mis-documentos__tipos .chip[aria-pressed='true'] { color: #fff; background: var(--color-boton, var(--color-primario)); border-color: var(--color-primario); }
+
+/* Documentación de una persona con un profesional (SC-49, revisión del 28-11-2026): en la ficha del usuario con su
+   profesional y en el historial del cliente que ve el profesional. */
+.documentacion { display: grid; gap: 0.75rem; }
+.documentacion__cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; }
+.documentacion__cabecera h2 { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 1.1rem; }
+.documentacion__acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.documentacion__ayuda { margin: 0; font-size: 0.85rem; }
+@media (max-width: 39.99rem) {
+  .documentacion__acciones { width: 100%; }
+  .documentacion__acciones .boton { flex: 1; justify-content: center; }
+}
+
+/* Documentación plegable en el historial del cliente (28-11-2026): cerrada es una fila que se presiona entera. */
+.documentacion__titulo-plegable { margin: 0; font-size: 1.1rem; }
+.documentacion__abrir {
+  display: flex; align-items: center; gap: 0.85rem; width: 100%; min-height: 4rem; padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.documentacion__abrir > .icono { flex: none; margin-left: auto; color: var(--color-texto-secundario); transition: transform 160ms var(--curva-salida, ease-out); }
+.documentacion__icono {
+  display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; color: var(--color-primario); background: var(--color-info-fondo);
+}
+.documentacion__abrir-texto { display: grid; gap: 0.1rem; min-width: 0; }
+.documentacion__abrir-texto strong { font-size: 1.05rem; }
+.documentacion__abrir-texto span { color: var(--color-texto-secundario); font-size: 0.85rem; font-weight: 400; }
+.documentacion__cerrar {
+  display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; font-weight: 700; cursor: pointer;
+}
+.documentacion__cerrar > .icono:last-child { color: var(--color-texto-secundario); transform: rotate(180deg); }
+.documentacion__cantidad { color: var(--color-texto-secundario); font-size: 0.85rem; font-weight: 400; }
+.documentacion__abrir:focus-visible, .documentacion__cerrar:focus-visible { outline: 3px solid var(--color-acento); outline-offset: 3px; border-radius: 8px; }
+@media (hover: hover) and (pointer: fine) {
+  .documentacion__abrir:hover > .icono { transform: translateX(3px); }
+}
+@media (prefers-reduced-motion: reduce) { .documentacion__abrir > .icono { transition: none; } }

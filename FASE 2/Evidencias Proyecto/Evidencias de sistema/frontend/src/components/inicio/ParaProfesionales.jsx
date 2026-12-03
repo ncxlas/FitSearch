@@ -31,7 +31,7 @@ export default function ParaProfesionales() {
             ))}
           </ul>
           <div className="para-profesionales__acciones">
-            <Link to="/registro" className="boton boton--principal">Únete como profesional <Icono nombre="flecha" tamano={18} /></Link>
+            <Link to="/registro" className="boton boton--principal">Únete como profesional <Icono nombre="flecha" tamano={18} className="portada__flecha" /></Link>
             <p>Al crear tu cuenta, elige «Continuar como profesional».</p>
           </div>
         </div>

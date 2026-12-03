@@ -5,6 +5,7 @@ import fotoUsuario from '../assets/perfil-usuario.webp';
 import Alerta from '../components/Alerta.jsx';
 import Icono from '../components/Icono.jsx';
 import { Logo } from '../components/PantallaAcceso.jsx';
+import usePreguntarAlSalir from '../components/cuenta/usePreguntarAlSalir.jsx';
 import { useSesion } from '../context/SesionContext.jsx';
 import { inicioDe } from '../services/navegacion.js';
 import { actualizarTipoCuenta } from '../services/perfil.service.js';
@@ -15,20 +16,20 @@ const PERFILES = [
     rol: 'usuario', titulo: 'Usuario', foto: fotoUsuario, icono: 'usuario', boton: 'Continuar como usuario',
     resumen: 'Busca, encuentra y gestiona tu salud y bienestar.',
     beneficios: [
-      ['pin', 'Encuentra profesionales, centros de salud, gimnasios y más cerca de ti.'],
-      ['comida', 'Registra tu alimentación y sigue tu progreso.'],
-      ['chispa', 'Accede a la IA para resolver tus dudas y recibir recomendaciones.'],
-      ['calendario', 'Lleva tus citas y tu historial en un solo lugar.'],
+      ['pin', 'Encuentra profesionales, gimnasios y más cerca de ti.', 'Profesionales y gimnasios'],
+      ['comida', 'Registra tu alimentación y sigue tu progreso.', 'Comidas y progreso'],
+      ['chispa', 'Accede a la IA para resolver tus dudas y recibir recomendaciones.', 'Asistente con IA'],
+      ['calendario', 'Lleva tus citas y tu historial en un solo lugar.', 'Citas e historial'],
     ],
   },
   {
     rol: 'profesional', titulo: 'Profesional', foto: fotoProfesional, icono: 'maletin', boton: 'Continuar como profesional',
     resumen: 'Gestiona tu consulta y haz crecer tu práctica.',
     beneficios: [
-      ['calendario', 'Administra tu agenda y disponibilidad.'],
-      ['grupo', 'Gestiona a tus clientes y sus citas.'],
-      ['grafico', 'Accede a herramientas para mejorar la atención y el seguimiento.'],
-      ['medico', 'Forma parte de una comunidad de profesionales de la salud y el deporte.'],
+      ['calendario', 'Administra tu agenda y disponibilidad.', 'Agenda y horarios'],
+      ['grupo', 'Gestiona a tus clientes y sus citas.', 'Clientes y citas'],
+      ['grafico', 'Accede a herramientas para mejorar la atención y el seguimiento.', 'Seguimiento'],
+      ['medico', 'Forma parte de una comunidad de profesionales de la salud y el deporte.', 'Comunidad profesional'],
     ],
   },
 ];
@@ -53,9 +54,14 @@ function IndicadorRegistro() {
 // o profesional. Está fuera del asistente de perfil: el usuario sigue con sus datos y el profesional entra a su Inicio.
 export default function ElegirPerfil() {
   const { sesion, aviso: avisoSesion, limpiarAviso, actualizarSesion, mostrarAviso, cerrarSesion } = useSesion();
+  // Con otras cuentas iniciadas en el equipo, «Cerrar sesión» primero pregunta con cuál seguir (SC-49, 28-11-2026).
+  const [salir, ventanaSalir] = usePreguntarAlSalir();
   const navegar = useNavigate();
-  // El aviso de cuenta creada se muestra una vez, aquí.
+  // El aviso que trae la persona al llegar. Los verdes («Tu cuenta fue creada…», «Sesión iniciada como…») ya no se
+  // muestran aquí (pedido del 03-12-2026): el indicador de pasos marca «Tu cuenta» como lista. Igual se descartan, para
+  // que no aparezcan en otra pantalla. Un aviso de otro tipo (por ejemplo, informativo) sí se muestra.
   const [aviso] = useState(avisoSesion);
+  const avisoVisible = aviso?.tipo === 'exito' ? null : aviso;
   const [enviando, setEnviando] = useState('');
   const [mensaje, setMensaje] = useState('');
 
@@ -95,17 +101,19 @@ export default function ElegirPerfil() {
       <header className="elegir__cabecera">
         <Logo className="elegir__logo" />
         <IndicadorRegistro />
-        <button type="button" className="boton boton--secundario elegir__salir" onClick={cerrarSesion}>Cerrar sesión</button>
+        <button type="button" className="boton boton--secundario elegir__salir" onClick={salir}>Cerrar sesión</button>
+        {ventanaSalir}
       </header>
 
       <main className="elegir__contenido">
         <p className="elegir__etapa">Paso 2 de 3</p>
         <h1>¿Cómo quieres usar <span className="elegir__marca">Fit<span>Search</span></span>?</h1>
+        {/* En celular la primera frase se omite (repite el título): así las dos opciones caben sin bajar (03-12-2026). */}
         <p className="elegir__introduccion">
-          Selecciona el perfil que mejor se adapte a tus necesidades.
-          <br />Esta elección define tu espacio en FitSearch; si más adelante necesitas cambiarla, el administrador puede hacerlo.
+          <span className="elegir__introduccion-extra">Selecciona el perfil que mejor se adapte a tus necesidades.<br /></span>
+          Esta elección define tu espacio en FitSearch; si más adelante necesitas cambiarla, el administrador puede hacerlo.
         </p>
-        {aviso && <Alerta flotante={false} tipo={aviso.tipo}>{aviso.texto}</Alerta>}
+        {avisoVisible && <Alerta flotante={false} tipo={avisoVisible.tipo}>{avisoVisible.texto}</Alerta>}
         <Alerta>{mensaje}</Alerta>
 
         <div className="elegir__opciones">
@@ -119,12 +127,15 @@ export default function ElegirPerfil() {
                 <h2 id={`perfil-${rol}`}>{titulo}</h2>
                 <p className="elegir__resumen">{resumen}</p>
                 <ul className="elegir__beneficios">
-                  {beneficios.map(([iconoBeneficio, texto]) => (
-                    <li key={texto}><span className="elegir__beneficio-icono"><Icono nombre={iconoBeneficio} tamano={20} /></span>{texto}</li>
+                  {beneficios.map(([iconoBeneficio, texto, corto]) => (
+                    <li key={texto}>
+                      <span className="elegir__beneficio-icono"><Icono nombre={iconoBeneficio} tamano={20} /></span>
+                      <span className="elegir__beneficio-largo">{texto}</span><span className="elegir__beneficio-corto">{corto}</span>
+                    </li>
                   ))}
                 </ul>
                 <button type="button" className="elegir__boton" disabled={Boolean(enviando)} onClick={() => elegir(rol)}>
-                  {enviando === rol ? 'Guardando…' : <>{boton} <Icono nombre="flecha" tamano={18} /></>}
+                  {enviando === rol ? 'Guardando…' : <>{boton}</>}
                 </button>
               </div>
             </article>

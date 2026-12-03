@@ -73,6 +73,10 @@ export function simularApi(respuestas) {
   respuestas = {
     '/api/perfil/cuenta': { cuenta: cuentaDePrueba() },
     '/api/reservas': { reservas: [] }, '/api/disponibilidades': { horarios: [] },
+    // SC-49: sin documentos por defecto (el recuadro del Inicio y la página de documentos).
+    '/api/documentos': { documentos: [], profesionales: [] },
+    // Revisión del 28-11-2026: sin fichas por profesional por defecto (historial de Mis citas).
+    '/api/fichas': { fichas: [], otros: { totalDocumentos: 0 } },
     '/api/especialidades': { especialidades: ESPECIALIDADES_DE_PRUEBA }, ...respuestas,
   };
   return vi.spyOn(globalThis, 'fetch').mockImplementation((url, opciones = {}) => {
@@ -88,7 +92,8 @@ export function simularApi(respuestas) {
 
 export function cuentaDePrueba(usuario) {
   usuario ||= JSON.parse(localStorage.getItem('fitsearch_sesion') || sessionStorage.getItem('fitsearch_sesion') || 'null')?.usuario || SESION.usuario;
-  return { nombre: usuario.nombre, correo: usuario.correo, telefono: '', biografia: '', instagram: '', linkedin: '', sitioWeb: '', foto: null,
+  // rut (SC-49): las cuentas de prueba ya lo tienen; las pruebas del RUT usan una cuenta sin él.
+  return { nombre: usuario.nombre, correo: usuario.correo, rut: '12345678-5', telefono: '', biografia: '', instagram: '', linkedin: '', sitioWeb: '', foto: null,
     fechaRegistro: '2026-09-01T00:00:00.000Z', tienePassword: true, tieneGoogle: false };
 }
 

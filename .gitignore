@@ -13,6 +13,8 @@ coverage/
 
 # Documentos que suben los profesionales para su verificación (FS-HU-12)
 **/storage/verificaciones/
+# SC-49: «Mis documentos» de cada cuenta (recetas, licencias, exámenes): privados, nunca en Git.
+**/storage/documentos/
 
 # Logs
 *.log

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Alerta from '../../components/Alerta.jsx';
 import NotificacionFlotante from '../../components/NotificacionFlotante.jsx';
 import { Calificacion } from '../../components/Calificacion.jsx';
 import Icono from '../../components/Icono.jsx';
 import FormularioFicha from '../../components/profesional/FormularioFicha.jsx';
+import LugaresAtencion from '../../components/profesional/LugaresAtencion.jsx';
 import Certificaciones from '../../components/profesional/Certificaciones.jsx';
 import Experiencia from '../../components/profesional/Experiencia.jsx';
 import PerfilEditable from '../../components/perfil/PerfilEditable.jsx';
@@ -61,7 +62,9 @@ export default function PerfilProfesional() {
   const cuentaEstado = useCuentaPerfil();
   const [estado, setEstado] = useState({ cargando: true });
   const [intento, setIntento] = useState(0);
-  const [activa, setActiva] = useState('informacion');
+  // Revisión del PO del 02-12-2026: el asistente puede abrir una sección del perfil (?pestana=lugar).
+  const [parametros] = useSearchParams();
+  const [activa, setActiva] = useState(() => (['informacion', 'lugar', 'experiencia', 'certificaciones'].includes(parametros.get('pestana')) ? parametros.get('pestana') : 'informacion'));
   const [editor, setEditor] = useState(0);
   const [mensaje, cambiarMensaje] = useState(null);
   const setMensaje = (texto) => cambiarMensaje(texto ? { texto, id: Date.now() } : null);
@@ -128,10 +131,12 @@ export default function PerfilProfesional() {
       <InformacionCuenta estado={cuentaEstado} profesional onGuardado={setMensaje} especialidad={estado.cargando || estado.error ? undefined : especialidad} />
     </> },
     { id: 'lugar', titulo: 'Lugar de atención', icono: 'pin', ayuda: 'Si atiendes presencial u online y dónde: se muestra en el mapa y en tu perfil público.',
-      contenido: sinFicha ?? (
+      contenido: sinFicha ?? (<>
         <FormularioFicha key={editor} ficha={estado.ficha} especialidad={especialidadActual} onGuardado={alGuardarFicha} onIrA={irA}
           onCancelar={estado.ficha ? () => { setEditor((v) => v + 1); setMensaje(''); } : undefined} />
-      ) },
+        {/* SC-49: otros lugares donde atiende (cada uno con su agenda). */}
+        <LugaresAtencion ficha={estado.ficha} />
+      </>) },
     { id: 'experiencia', titulo: 'Experiencia y formación', icono: 'birrete', ayuda: 'Comparte tu trayectoria y a quiénes atiendes.',
       contenido: sinFicha ?? (estado.ficha ? <Experiencia onGuardado={setMensaje} /> : completaFicha('Completa tu ficha profesional para agregar tu experiencia y formación.')) },
     { id: 'certificaciones', titulo: 'Certificaciones', icono: 'escudo', ayuda: 'Tus documentos y el estado de tu verificación.',

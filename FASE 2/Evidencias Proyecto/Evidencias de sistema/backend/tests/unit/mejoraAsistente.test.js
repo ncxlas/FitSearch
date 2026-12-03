@@ -4,7 +4,7 @@ jest.mock('../../src/models/asistente.model');
 const modelo = require('../../src/models/asistente.model');
 const comidas = require('../../src/services/comida.service');
 const agua = require('../../src/services/agua.service');
-const { atencionPedida } = require('../../src/utils/atencionPedida');
+const { atencionPedida, pideGimnasios } = require('../../src/utils/atencionPedida');
 const { resumenDelDia, textoResumen } = require('../../src/services/resumenDia.service');
 const perfilAsistente = require('../../src/services/perfilAsistente.service');
 
@@ -23,6 +23,21 @@ describe('atención pedida', () => {
     [['Una nutricionista online que quede cerca'], { modalidad: 'online', criterio: null }],
   ])('%j → %j', (textos, esperado) => {
     expect(atencionPedida(textos)).toEqual(esperado);
+  });
+});
+
+// Revisión del PO del 01-12-2026: respaldo por si el modelo no marca la línea GIMNASIOS.
+describe('la persona pide un gimnasio', () => {
+  test.each([
+    '¿Qué gimnasio me recomiendas?', 'busco un gym cerca de mi casa', 'Recomiéndame un gimnasio en Melipilla', '¿hay gimnasios abiertos ahora?',
+    '¿Dónde puedo hacer crossfit?', 'cuál es el mejor gimnasio de San Antonio', 'necesito un gimnasio barato',
+  ])('«%s» muestra gimnasios', (texto) => {
+    expect(pideGimnasios(texto)).toBe(true);
+  });
+  test.each([
+    'quiero una rutina para el gimnasio', 'qué ejercicios hago en el gimnasio', 'me duele la rodilla después del gym', 'cómo uso la prensa en el gimnasio',
+  ])('«%s» no muestra gimnasios (pregunta qué hacer, no cuál elegir)', (texto) => {
+    expect(pideGimnasios(texto)).toBe(false);
   });
 });
 

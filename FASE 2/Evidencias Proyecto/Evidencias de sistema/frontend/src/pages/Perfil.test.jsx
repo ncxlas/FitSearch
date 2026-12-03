@@ -149,7 +149,7 @@ describe('Asistente de perfil: paso 3, información de salud (FS-HU-19), y resum
 
     expect(await screen.findByRole('heading', { name: '¡Información guardada!' })).toBeInTheDocument();
     expect(cuerpoDe(fetch, '/api/perfil/salud')).toEqual({
-      condicionesMedicas: ['diabetes', 'hipertension'], tomaMedicamentos: true, medicamentos: ['presion'], alergias: ['ninguna'] });
+      condicionesMedicas: ['diabetes', 'hipertension'], condicionOtra: null, tomaMedicamentos: true, medicamentos: ['presion'], alergias: ['ninguna'] });
     expect(screen.getByText(/2\.556 kcal/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Ir a mi perfil' }));

@@ -4,9 +4,9 @@ Plataforma web responsiva que conecta a personas que buscan mejorar su salud, co
 
 Proyecto Capstone (PTY4614) — Duoc UC, Escuela de Informática y Telecomunicaciones, sección 003D, sede Melipilla.
 
-> **Estado (26-11-2026):** Fase 2. El Sprint 5 (02 al 22-11-2026) terminó su período; su cierre formal sigue sujeto a las condiciones de `Sprint 5/Cierre_Tecnico_Sprint5_2026-11-16.md` (aceptaciones del PO, horas y acuerdos de retrospectiva). Después se integraron en main el menú lateral contraído (SC-40, PR #81), los ajustes de navegación y perfil (PR #82), la navegación, el tema oscuro y la portada (PR #84) y las mejoras aprobadas por el PO el 24-11-2026 (PR #85 a #91): límite de intentos e integración continua (SC-41), descargar mis datos y eliminar la cuenta (SC-42), historial de peso (SC-43), plan de comidas y «Plan de macronutrientes» (SC-44), compartir el progreso con un profesional (SC-45) y planes enviados por el chat (SC-46). El 26-11-2026 se sumó la mejora del asistente de IA (SC-47): recomienda profesionales reales, «¿Cómo voy hoy?», valoración de respuestas, respuesta en vivo y uso del perfil solo con permiso.
+> **Estado (27-11-2026):** Fase 2. El Sprint 5 (02 al 22-11-2026) terminó su período; su cierre formal sigue sujeto a las condiciones de `Sprint 5/Cierre_Tecnico_Sprint5_2026-11-16.md` (aceptaciones del PO, horas y acuerdos de retrospectiva). Después se integraron en main el menú lateral contraído (SC-40, PR #81), los ajustes de navegación y perfil (PR #82), la navegación, el tema oscuro y la portada (PR #84) y las mejoras aprobadas por el PO el 24-11-2026 (PR #85 a #91): límite de intentos e integración continua (SC-41), descargar mis datos y eliminar la cuenta (SC-42), historial de peso (SC-43), plan de comidas y «Plan de macronutrientes» (SC-44), compartir el progreso con un profesional (SC-45) y planes enviados por el chat (SC-46). El 26-11-2026 se sumó la mejora del asistente de IA (SC-47): recomienda profesionales reales, «¿Cómo voy hoy?», valoración de respuestas, respuesta en vivo y uso del perfil solo con permiso. El 27-11-2026 se trabajaron, en la rama `feat/mejoras-feedback-usuario`, las doce mejoras del feedback de una usuaria (SC-49): buscador en toda la aplicación, accesos a las citas, confirmación de asistencia, comidas por unidad casera, varios lugares de atención, «Mis documentos», RUT único, cambio de cuenta y otras.
 
-Verificación con la rama de la SC-47: 760 pruebas backend, 599 frontend y los scripts contra MySQL real aprobados. Planilla: 291 casos (CP-001 a CP-291), 290 aprobados y CP-025 pendiente de acceso real con Google. Registro de Defectos: 59, con 56 corregidos, 2 cerrados y 1 abierto (56). DAS 1.42, Plan de Pruebas 1.0.4 y Manual Técnico General 1.2. Pendiente: aceptación del PO de SC-40 a SC-46, revisión de otro integrante (DoD-04) y actualización manual del Drive.
+Verificación con la rama de la SC-49: 828 pruebas backend, 641 frontend y los 14 scripts contra MySQL real aprobados (`test:mysql:feedback` es nuevo). Planilla: 303 casos (CP-001 a CP-303), 302 aprobados y CP-025 pendiente de acceso real con Google. Registro de Defectos: 59, con 56 corregidos, 2 cerrados y 1 abierto (56). DAS 1.43, Plan de Pruebas 1.0.4 y Manual Técnico General 1.2. Pendiente: aceptación del PO de SC-40 a SC-47 y SC-49, revisión de otro integrante (DoD-04) y actualización manual del Drive.
 
 ## Equipo
 
@@ -337,6 +337,35 @@ Antes de iniciar el backend, ejecutar `npm run db:generate` y `npm run db:migrat
 - Migraciones `20261126120000_mejora_asistente` (columnas `modalidad`, `criterio`, `resumen_dia` y `valoracion` en `mensajes`) y `20261126130000_permiso_perfil_asistente` (`permiso_perfil_ia` y `permiso_perfil_ia_fecha` en `usuarios`), con restricciones CHECK. DAS 1.42 (D48 a D50).
 - Evidencia: [Mejora del asistente de IA](FASE%202/Evidencias%20Proyecto/Evidencias%20de%20documentaci%C3%B3n/Plan%20de%20Pruebas/Mejora_Asistente_IA_2026-11-26.md).
 
+### Mejoras del feedback de una usuaria (SC-49, 27-11-2026)
+
+Una usuaria probó FitSearch y pidió doce mejoras, aprobadas por el PO (DAS 1.43, D51 a D56):
+
+- **Buscador en toda la aplicación.** «Buscar en FitSearch» (Inicio) responde con tus datos (próxima cita, cuánto peso has bajado, calorías y agua de hoy), acciones concretas (registrar una comida, meta de peso, confirmar o anular una hora, documentos, configuración, cambiar de cuenta), secciones y especialidades. Con el campo vacío ofrece ideas. «Preguntarle al asistente IA» queda al final, aparte, y abre el asistente con la pregunta escrita (`/asistente/nuevo?pregunta=`).
+- **Accesos a las citas.** «Consultar hora», «Confirmar hora» y «Anular hora» en el Inicio y en la portada (sin sesión, piden iniciar sesión y vuelven a la opción).
+- **Tarjetas de especialidad que se expanden.** Las cinco especialidades del catálogo explican qué hacen, cuándo conviene consultarlas y qué esperar.
+- **Confirmación de asistencia.** El recordatorio de 24 h invita a confirmar; en Mis citas, el grupo «Confirmar asistencia». El profesional recibe un correo (si mantiene los avisos) y un mensaje automático en el chat, y su agenda muestra «Asistencia confirmada».
+- **Comidas por unidad casera.** Plato, porción, taza, vaso, unidad, cucharada, cucharadita, mililitros o litros. Los gramos salen de tu medida propia, de la del alimento (94 equivalencias cargadas) o de la general; puedes ajustar «1 plato = 180 g» y recordarlo.
+- **«Antes de elegir».** Se abre como ventana al entrar a Profesionales, con «Entendido» y «No volver a mostrar»; el recuadro sigue al final de la página.
+- **Varios lugares de atención.** El profesional agrega otros lugares en su perfil (hasta 4) y elige el lugar al publicar horarios; nunca chocan entre lugares. El mapa dibuja un marcador por lugar, el detalle ofrece «Ver horas en …» y la reserva tiene una agenda por lugar. El buscador mide la distancia al lugar más cercano y filtra por la comuna de cualquiera.
+- **«Mis documentos».** Recetas, licencias, exámenes y otros papeles (PDF, JPG o PNG de hasta 5 MB), agrupados por quién los entregó. Se suben o se guardan desde el chat («Guardar en mis documentos»); el profesional y la persona se envían documentos por el chat. El Inicio muestra los últimos tres bajo «Próximas citas». Los archivos van en `DOCUMENTS_STORAGE_DIR` (por defecto `backend/storage/documentos`, fuera de Git; `docker-compose.yml` agrega su volumen).
+- **RUT único por tipo de cuenta.** Con dígito verificador, guardado sin puntos y con guion. La cuenta de usuario lo indica al reservar su primera hora (o en su información personal); la profesional, en su verificación. El profesional ve el RUT del paciente en su agenda.
+- **«Otra» condición médica** con su descripción.
+- **Cambiar de cuenta sin cerrar sesión** desde «Más › Cambiar de cuenta», en celular y escritorio: las cuentas quedan guardadas en el navegador (con «Recordarme» o solo hasta cerrarlo), se agregan iniciando sesión una vez y se pueden quitar del equipo. «Cerrar sesión» cierra solo la cuenta activa y pasa a la siguiente.
+- Migraciones `20261127120000_condicion_otra_salud`, `20261127121000_asistencia_confirmada`, `20261127122000_unidades_comidas`, `20261127123000_rut_unico`, `20261127124000_documentos_usuario` y `20261127125000_lugares_profesional`.
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| GET | `/api/auth/sesion` | Bearer JWT | Datos vigentes de la cuenta del token (para cambiar a una cuenta guardada) |
+| POST | `/api/reservas/:id/asistencia` | Bearer JWT (rol usuario) | Confirma la asistencia a una cita confirmada y futura; 409 si está pendiente, cancelada o pasada |
+| GET, POST | `/api/documentos` | Bearer JWT (usuario o profesional) | Lista los documentos propios (y los profesionales con chat) o sube uno: archivo binario con `tipo`, `titulo`, `emisor`, `profesionalId`, `fechaDocumento`, `nota` y `nombre` en la consulta |
+| GET, DELETE | `/api/documentos/:id/archivo`, `/api/documentos/:id` | Bearer JWT (dueño) | Descarga o elimina un documento propio |
+| POST | `/api/chats/:id/documentos` | Bearer JWT (participante) | Envía un documento por el chat |
+| GET, POST | `/api/chats/:id/mensajes/:mensajeId/archivo`, `…/guardar-documento` | Bearer JWT (participante) | Abre el documento del mensaje o lo guarda en «Mis documentos» (quien lo recibe, una vez) |
+| GET, POST, DELETE | `/api/profesionales/mi-ficha/lugares` | Bearer JWT (rol profesional) | Lista, agrega (con `nombre`, `comuna` y `direccion`) o quita otros lugares de atención |
+
+- Evidencia: [Mejoras del feedback de una usuaria](FASE%202/Evidencias%20Proyecto/Evidencias%20de%20documentaci%C3%B3n/Plan%20de%20Pruebas/Feedback_Usuaria_2026-11-27.md).
+
 ### Comidas — FS-HU-09 y FS-HU-10
 
 En `/comidas` la persona registra lo que come: busca un alimento del catálogo (58 alimentos con sus valores por 100 g, aproximados de USDA FoodData Central), indica los gramos y el momento del día (desayuno, media mañana, almuerzo, merienda o cena) y el sistema calcula sus calorías y macronutrientes antes de guardarlo. El resumen muestra las calorías de hoy frente al objetivo diario, el progreso de la semana, las comidas de hoy por momento, los macronutrientes y su objetivo. El objetivo sale del plan de alimentación que rige ese día (ver «Plan de alimentación», más abajo); hasta el 11-11-2026 era el requerimiento del perfil con un reparto fijo de 30/45/25. La pestaña Comidas permite cambiar los gramos o el momento y quitar alimentos, también de días anteriores. Se adelantó del Sprint 5 al Sprint 4 por decisión del PO del 26-10-2026 (SC-30) y el PO la aceptó el 02-11-2026.
@@ -493,6 +522,16 @@ El profesional (por ejemplo, un nutricionista) envía un plan por el chat y la p
 - Rutas `POST /api/chats/:id/planes` y `POST /api/chats/:id/mensajes/:mensajeId/guardar`. Columnas `adjunto` (JSON) y `guardado_en` en `mensajes_chat` (migración `20261124160000_planes_por_chat`). La descarga de «Mis datos» incluye los planes recibidos.
 - `npm run test:mysql:planes-chat` lo comprueba con MySQL real (18 comprobaciones). Evidencia: [Planes por el chat](FASE%202/Evidencias%20Proyecto/Evidencias%20de%20documentaci%C3%B3n/Plan%20de%20Pruebas/Planes_Por_Chat_2026-11-24.md).
 
+## Cierre del proyecto — 03-12-2026
+
+La versión de cierre reúne la portada actualizada, los tres espacios de FitSearch, el directorio de gimnasios y los buscadores sincronizados con sus mapas. Al seleccionar un marcador, la tarjeta se mantiene resaltada al cambiar de página. En móvil, el detalle bajo el mapa ofrece «Ver en la lista».
+
+La agenda distingue lugares de atención. Mis citas reúne los documentos por profesional y ofrece filtros plegables, igual que Reservas del profesional. Comidas compara los planes y admite guardar propuestas del asistente. Los asistentes de usuario, profesional y administración respetan los permisos de cada espacio. Los reportes de administración usan información agregada.
+
+La revisión del 03-12-2026 ejecutó 976 pruebas de backend, 731 de frontend y 15 scripts contra MySQL local, además de la compilación y recorridos de navegador de los tres roles. El esquema de esta versión tiene 38 modelos Prisma y 50 migraciones.
+
+La [revisión de cierre y sus evidencias](FASE%202/Evidencias%20Proyecto/Evidencias%20de%20documentaci%C3%B3n/Plan%20de%20Pruebas/Cierre_Tecnico_FitSearch_2026-12-03.md) contiene los escenarios verificados, las capturas y los límites de la revisión de servicios externos.
+
 ## Pruebas
 
 ```bash
@@ -520,7 +559,7 @@ cd backend && npm run test:carga
 
 Crea 500 profesionales temporales, mide la búsqueda, la ficha y el inicio de sesión con varias conexiones simultáneas (`CARGA_CONEXIONES`, por defecto 20) y prueba 50 reservas simultáneas sobre el mismo horario: cumple solo con 1 respuesta 201 y 49 respuestas 409, sin errores de red ni otros estados. Al terminar borra solo lo que creó en esa ejecución (las cuentas por la marca de sus correos y los centros por sus IDs). Con `-- --guardar-evidencia` guarda el resultado en `Plan de Pruebas`. Si el resultado es «NO CUMPLE» o «ERROR», o si la limpieza deja datos, termina con código 1, después de limpiar y guardar la evidencia (revisión del PR #51, 14-11-2026).
 
-Del mismo modo, `npm run test:mysql:asistente` comprueba el límite diario del asistente con solicitudes simultáneas (y, desde la SC-47, la modalidad y el orden de la recomendación, el resumen del día, la valoración y el permiso del perfil con sus restricciones) y `npm run test:mysql:comidas` comprueba que los alimentos pedidos en el chat y los mensajes se guarden juntos o no se guarde nada. Ninguna de las dos consulta al proveedor de IA. Las dos muestran el resultado en la consola y solo reescriben su evidencia en `Plan de Pruebas` si se agrega la opción, por ejemplo `npm run test:mysql:comidas -- --guardar-evidencia`. `npm run test:mysql:plan` comprueba el plan de alimentación, la lista de personalizados, la meta de peso y las restricciones de sus tablas. `npm run test:mysql:especialidades` comprueba que guardar una ficha y eliminar su especialidad al mismo tiempo no deje la ficha con una especialidad inexistente: una de las dos operaciones espera a la otra (revisión del PR #42).
+Del mismo modo, `npm run test:mysql:asistente` comprueba el límite diario del asistente con solicitudes simultáneas (y, desde la SC-47, la modalidad y el orden de la recomendación, el resumen del día, la valoración y el permiso del perfil con sus restricciones) y `npm run test:mysql:comidas` comprueba que los alimentos pedidos en el chat y los mensajes se guarden juntos o no se guarde nada. Ninguna de las dos consulta al proveedor de IA. Las dos muestran el resultado en la consola y solo reescriben su evidencia en `Plan de Pruebas` si se agrega la opción, por ejemplo `npm run test:mysql:comidas -- --guardar-evidencia`. `npm run test:mysql:plan` comprueba el plan de alimentación, la lista de personalizados, la meta de peso y las restricciones de sus tablas. `npm run test:mysql:feedback` comprueba con MySQL real las mejoras de la SC-49 (otra condición médica, RUT al reservar, asistencia, comidas por unidad, documentos y lugares de atención, con la geocodificación simulada). `npm run test:mysql:especialidades` comprueba que guardar una ficha y eliminar su especialidad al mismo tiempo no deje la ficha con una especialidad inexistente: una de las dos operaciones espera a la otra (revisión del PR #42).
 
 ## Edición de los perfiles (14-11-2026)
 

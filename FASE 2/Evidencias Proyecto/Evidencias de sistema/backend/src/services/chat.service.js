@@ -30,10 +30,20 @@ const con = (chat, lado) => (lado === 'profesional'
     detalle: chat.profesional.especialidad, profesionalId: chat.profesional.id,
   });
 
-// Un plan enviado por el chat (SC-46) llega con su vista y con cuándo lo guardó la persona.
-const adjuntoDe = (a, guardadoEn) => (a ? {
-  tipo: a.tipo, plan: a.tipo === 'plan_comidas' ? a.vista : a.plan, automatico: Boolean(a.automatico), guardadoEn: guardadoEn ? guardadoEn.toISOString() : null,
-} : null);
+// Un plan enviado por el chat (SC-46) llega con su vista y con cuándo lo guardó la persona. Un documento (SC-49) llega con
+// su nombre, tipo y tamaño, sin la clave del archivo (se descarga por su propia ruta).
+const { documentos: reglasDocumentos } = require('../../../shared/reglas.json');
+const TIPO_DOCUMENTO = Object.fromEntries(reglasDocumentos.tipos.map(({ valor, etiqueta }) => [valor, etiqueta]));
+const adjuntoDe = (a, guardadoEn) => {
+  if (!a) return null;
+  const guardado = guardadoEn ? guardadoEn.toISOString() : null;
+  if (a.tipo === 'documento') {
+    const { nombre, titulo, tipoDocumento, mime, tamano } = a.documento;
+    return { tipo: 'documento', automatico: true, guardadoEn: guardado,
+      documento: { nombre, titulo, tipo: tipoDocumento, tipoEtiqueta: TIPO_DOCUMENTO[tipoDocumento] ?? 'Documento', mime, tamano } };
+  }
+  return { tipo: a.tipo, plan: a.tipo === 'plan_comidas' ? a.vista : a.plan, automatico: Boolean(a.automatico), guardadoEn: guardado };
+};
 const formatear = (m, lectorId) => ({
   id: m.id, texto: m.texto, fecha: m.fechaCreacion.toISOString(), propio: m.autorId === lectorId, leido: m.leido, adjunto: adjuntoDe(m.adjunto, m.guardadoEn),
 });
@@ -129,4 +139,20 @@ async function noLeidosPorPareja(usuario) {
   return new Map(chats.map((c) => [`${c.usuarioId}-${c.profesionalId}`, c.noLeidos]));
 }
 
-module.exports = { listar, abrir, deReserva, enviar, eliminar, noLeidos, noLeidosPorPareja, formatear };
+// SC-49: cuando la persona confirma su asistencia, el chat con el profesional recibe un mensaje automático en su nombre. Así
+// el profesional lo ve en Mensajes y en sus notificaciones aunque no tenga activos los avisos por correo. Si falla, la
+// confirmación igual queda guardada.
+const FORMATO_DIA = new Intl.DateTimeFormat('es-CL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+function textoAsistencia({ fecha, horaInicio, horaFin }) {
+  return `✅ Confirmo mi asistencia a la cita del ${FORMATO_DIA.format(fecha).replace(',', '')}, de ${hora(horaInicio)} a ${hora(horaFin)}. ¡Nos vemos!`;
+}
+function avisarAsistencia(r) {
+  return Promise.resolve()
+    .then(async () => {
+      const chat = await modelo.obtenerOCrear(r.usuarioId, r.disponibilidad.profesionalId);
+      await modelo.crearMensaje(chat.id, r.usuarioId, textoAsistencia(r.disponibilidad));
+    })
+    .catch((error) => console.error(`[chat] No se pudo avisar la asistencia confirmada: ${error.message}`));
+}
+
+module.exports = { listar, abrir, deReserva, enviar, eliminar, noLeidos, noLeidosPorPareja, formatear, avisarAsistencia, textoAsistencia };
