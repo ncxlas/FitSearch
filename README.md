@@ -190,6 +190,8 @@ La ruta `/profesionales` busca por texto (nombre, especialidad o palabra clave) 
 
 Después de actualizar esta rama, ejecutar en backend `npm run db:generate` y `npm run db:migrate`. Para cargar **datos ficticios opcionales** (12 profesionales con comuna y modalidad, y reseñas de demostración), ejecutar primero `npm run db:seed` y luego `npm run db:seed:profesionales` (solo desarrollo; no crea credenciales de acceso).
 
+Para probar ambos directorios en las 346 comunas, ejecuta `npm run db:seed:directorios` en el backend **de desarrollo**, después de `npm run db:seed`. Crea un profesional sin credenciales y un gimnasio ficticio solo en las comunas que carecen del resultado correspondiente. Las fichas llevan «de prueba» en el nombre y sus coordenadas son referenciales. [Fuente de coordenadas comunales](https://github.com/altazor-1967/Comunas-de-Chile/blob/master/Latitud%20-%20Longitud%20Chile.csv).
+
 Detalle de la entrega original del listado: [FS-HU-03 — Listado de profesionales](FASE%202/Evidencias%20Proyecto/Evidencias%20de%20documentaci%C3%B3n/Sprint%202/FS-HU-03_Listado_profesionales.md).
 
 | Método | Ruta | Autenticación | Descripción |
@@ -211,7 +213,7 @@ Detalle de la entrega original del listado: [FS-HU-03 — Listado de profesional
 | GET | `/api/profesionales/mi-ficha/ubicacion` | Bearer JWT (rol profesional) | Coordenadas de la `comuna` y la `direccion` de atención, buscadas en Nominatim (OpenStreetMap) con una consulta por segundo y caché de 24 horas; responde `lat`, `lng`, la `precision` (`exacta`, `calle` o `comuna`) y lo que encontró; 404 si la comuna no existe en Chile y 503 si Nominatim no responde (FS-HU-04, SC-28) |
 | GET | `/api/clima` | Bearer JWT (rol profesional) | Clima actual para el Inicio del profesional (Open-Meteo, caché de 30 minutos). Usa las coordenadas de la ficha presencial; sin ubicación o si atiende solo online, usa Santiago como referencia |
 | GET | `/api/profesionales` | Bearer JWT (rol usuario) | Listado paginado (12 por página) con `q`, `especialidad`, `region` (una de las 16 regiones de `shared/regiones.json`), `comuna`, `modalidad`, `calificacionMin`, `verificado` (`true`: solo verificados, SC-47), `distanciaKm` (2, 5, 10 o 25, requiere `lat` y `lng`), `orden` (`nombre`, `cercania`, `calificacion`, `resenas`), `pagina` y `limite`; devuelve `profesionales`, `total`, `totalPaginas` y `hayMas` |
-| GET | `/api/profesionales/filtros` | Bearer JWT (rol usuario) | Especialidades, regiones con sus comunas y comunas disponibles para los filtros (las comunas con su nombre oficial) |
+| GET | `/api/profesionales/filtros` | Bearer JWT (rol usuario) | Especialidades disponibles y catálogo completo de regiones y comunas |
 | GET | `/api/profesionales/:id` | Bearer JWT | Ficha pública, resumen de calificaciones, reseña propia y si la persona puede calificar |
 | PATCH | `/api/profesionales/:id/verificar` | Bearer JWT (rol administrador) | Compatibilidad FS-HU-12: requiere solicitud pendiente, cuenta activa, RUT e identidad/título actuales; responde `{ id, verificado: true }`, 409 sin requisitos o 404 si no existe |
 | GET | `/api/profesionales/:id/resenas` | Bearer JWT | Reseñas paginadas (5 por página) con el autor abreviado |
@@ -221,10 +223,10 @@ Detalle de la entrega original del listado: [FS-HU-03 — Listado de profesional
 | PUT | `/api/favoritos/:profesionalId` | Bearer JWT (rol usuario) | Guarda un favorito (idempotente) |
 | DELETE | `/api/favoritos/:profesionalId` | Bearer JWT (rol usuario) | Quita un favorito (idempotente) |
 | GET | `/api/establecimientos` | Bearer JWT (rol usuario) | Centros de salud o gimnasios activos (FS-HU-25): `categoria` obligatoria (`centro_salud` o `gimnasio`), `region`, `comuna`, `distanciaKm` (2, 5, 10 o 25, requiere `lat` y `lng`), `orden` (`nombre` o `cercania`), `pagina` y `limite`; cada uno trae su dirección, ubicación, `distanciaKm` y `totalProfesionales` |
-| GET | `/api/establecimientos/filtros` | Bearer JWT (rol usuario) | Regiones con sus comunas y comunas con establecimientos activos de la `categoria` |
+| GET | `/api/establecimientos/filtros` | Bearer JWT (rol usuario) | Catálogo completo de regiones y comunas |
 | GET | `/api/establecimientos/:id` | Bearer JWT (rol usuario) | Ficha de un establecimiento activo con sus profesionales asociados (nombre, especialidad, modalidad y si está verificado); 404 si no existe o se desactivó |
 
-**Filtro por región (14-11-2026):** en Profesionales, Centros de salud y Gimnasios se elige primero la región y la lista de comunas muestra solo las de esa región; si la comuna elegida no es de la región nueva, se quita. Solo aparecen regiones y comunas con resultados. La lista oficial de las 16 regiones y 346 comunas (según el Código Único Territorial) está en `shared/regiones.json`; una comuna guardada sin tildes o en minúsculas (por ejemplo «san antonio») se reconoce y se muestra con su nombre oficial.
+**Filtro por región:** en Profesionales y Gimnasios están disponibles las 16 regiones y 346 comunas de `shared/regiones.json`. Al elegir una región, se muestran sus comunas. Si la comuna elegida pertenece a otra región, se quita la selección.
 
 Las rutas de la agenda y las reservas (`/api/disponibilidades`, `/api/profesionales/:id/disponibilidades` y `/api/reservas`) se describen en su sección, más abajo. Las del panel del administrador están bajo `/api/administrador` y las solicitudes y documentos de verificación del profesional bajo `/api/verificaciones` (FS-HU-12).
 

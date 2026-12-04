@@ -11,6 +11,10 @@ const db = require(path.join(base, 'src/models/prisma'));
 const contenido = require(path.join(base, 'src/services/contenido.service'));
 const directorio = require(path.join(base, 'src/services/establecimiento.service'));
 const fotos = require(path.join(base, 'src/services/fotoGimnasio.service'));
+const completarCobertura = require('../prisma/seed-directorios');
+const profesionales = require('../src/models/profesional.model');
+const gimnasios = require('../src/models/establecimiento.model');
+const { ubicarComuna } = require('../src/utils/regiones');
 
 const marca = Date.now();
 const resultado = [];
@@ -36,6 +40,33 @@ async function crear(nombre, extra) {
 }
 const enLista = async (filtros) => (await directorio.listar({ comuna: 'San Antonio', limite: 50, ...filtros })).establecimientos
   .filter(({ id }) => creados.includes(id));
+
+async function probarCobertura() {
+  const revertir = new Error('Revertir las fichas ficticias de la prueba.');
+  const cobertura = async (tx) => {
+    const contar = (nombres) => new Set(nombres.map((nombre) => ubicarComuna(nombre)?.comuna).filter(Boolean)).size;
+    return {
+      profesionales: contar((await profesionales.filtros(tx)).comunas),
+      gimnasios: contar(await gimnasios.comunas(tx)),
+    };
+  };
+
+  try {
+    await db.$transaction(async (tx) => {
+      const inicial = await cobertura(tx);
+      comprobar('la carga agrega filas solo donde faltaban resultados', await completarCobertura(tx), {
+        profesionales: 346 - inicial.profesionales, gimnasios: 346 - inicial.gimnasios,
+      });
+      comprobar('la carga cubre las 346 comunas en ambos directorios', await cobertura(tx), {
+        profesionales: 346, gimnasios: 346,
+      });
+      comprobar('repetir la carga no duplica fichas', await completarCobertura(tx), { profesionales: 0, gimnasios: 0 });
+      throw revertir;
+    }, { isolationLevel: 'Serializable', timeout: 60_000 });
+  } catch (error) {
+    if (error !== revertir) throw error;
+  }
+}
 
 (async () => {
   try {
@@ -109,6 +140,8 @@ const enLista = async (filtros) => (await directorio.listar({ comuna: 'San Anton
     comprobar('editar el gimnasio en Contenido no borra sus datos de Google', (await directorio.ficha(muchas.id)).establecimiento.calificacionGoogle, 4.7);
     const columnasMensajes = (await db.$queryRaw`SHOW COLUMNS FROM mensajes`).map(({ Field }) => Field);
     comprobar('cada respuesta del asistente guarda si recomendó gimnasios', columnasMensajes.includes('gimnasios'), true);
+
+    await probarCobertura();
 
     console.log(resultado.join('\n'));
     console.log(`\n${resultado.length} comprobaciones correctas contra MySQL real.`);

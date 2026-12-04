@@ -158,19 +158,15 @@ describe('GET /api/profesionales', () => {
   });
 });
 
-test('GET /api/profesionales/filtros devuelve especialidades y comunas disponibles, agrupadas por región', async () => {
-  // «san antonio» se guardó sin mayúsculas: se muestra con su nombre oficial y en su región (14-11-2026).
-  modelo.filtros.mockResolvedValue({ especialidades: ['Kinesiología', 'Nutrición'], comunas: ['Ñuñoa', 'Providencia', 'san antonio'] });
+test('GET /api/profesionales/filtros devuelve especialidades y todo el catálogo territorial', async () => {
+  modelo.filtros.mockResolvedValue({ especialidades: ['Kinesiología', 'Nutrición'], comunas: ['Ñuñoa', 'san antonio'] });
   const res = await consulta('/api/profesionales/filtros');
   expect(res.status).toBe(200);
-  expect(res.body).toEqual({
-    especialidades: ['Kinesiología', 'Nutrición'],
-    regiones: [
-      { nombre: 'Valparaíso', comunas: ['San Antonio'] },
-      { nombre: 'Metropolitana', comunas: ['Ñuñoa', 'Providencia'] },
-    ],
-    comunas: ['Ñuñoa', 'Providencia', 'San Antonio'],
-  });
+  expect(res.body.especialidades).toEqual(['Kinesiología', 'Nutrición']);
+  expect(res.body.regiones).toHaveLength(16);
+  expect(res.body.comunas).toHaveLength(346);
+  expect(res.body.comunas).toEqual(expect.arrayContaining(['Arica', 'San Antonio', 'Ñuñoa', 'Antártica']));
+  expect(res.body.regiones.find(({ nombre }) => nombre === 'Metropolitana').comunas).toHaveLength(52);
 });
 
 test('GET /api/profesionales filtra por región y rechaza una que no existe', async () => {

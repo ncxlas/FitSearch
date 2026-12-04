@@ -157,13 +157,13 @@ async function existe(id) {
 }
 
 // Valores disponibles para los filtros del buscador (solo los que tienen al menos un profesional).
-async function filtros() {
+async function filtros(db = prisma) {
   const donde = { usuario: { activo: true, rol: { nombre: 'profesional' } } };
   const [especialidades, comunas, deLugares] = await Promise.all([
-    prisma.profesional.findMany({ where: donde, select: { especialidad: true }, distinct: ['especialidad'], orderBy: { especialidad: 'asc' } }),
-    prisma.profesional.findMany({ where: { ...donde, comuna: { not: null } }, select: { comuna: true }, distinct: ['comuna'], orderBy: { comuna: 'asc' } }),
+    db.profesional.findMany({ where: donde, select: { especialidad: true }, distinct: ['especialidad'], orderBy: { especialidad: 'asc' } }),
+    db.profesional.findMany({ where: { ...donde, comuna: { not: null } }, select: { comuna: true }, distinct: ['comuna'], orderBy: { comuna: 'asc' } }),
     // SC-49: las comunas de los otros lugares de atención también se ofrecen en el filtro.
-    prisma.ubicacionProfesional.findMany({ where: { activa: true, profesional: donde }, select: { comuna: true }, distinct: ['comuna'] }),
+    db.ubicacionProfesional.findMany({ where: { activa: true, profesional: donde }, select: { comuna: true }, distinct: ['comuna'] }),
   ]);
   return {
     especialidades: especialidades.map((fila) => fila.especialidad),

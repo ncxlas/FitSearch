@@ -210,15 +210,27 @@ test('busca la comuna con los espacios unidos, igual que se guarda (15-11-2026)'
 });
 
 describe('GET /api/establecimientos/filtros', () => {
-  test('entrega las comunas con gimnasios activos, agrupadas por región', async () => {
-    modelo.comunas.mockResolvedValue(['Ñuñoa', 'Providencia']);
+  test('devuelve todo el catálogo territorial aunque no haya gimnasios', async () => {
+    modelo.comunas.mockResolvedValue([]);
     const res = await consulta('/api/establecimientos/filtros');
     expect(res.status).toBe(200);
-    // Las comunas se agrupan por región con su nombre oficial (14-11-2026).
-    expect(res.body).toEqual({
-      regiones: [{ nombre: 'Metropolitana', comunas: ['Ñuñoa', 'Providencia'] }], comunas: ['Ñuñoa', 'Providencia'],
+    expect(res.body.regiones).toHaveLength(16);
+    expect(res.body.comunas).toHaveLength(346);
+    expect(res.body.regiones[0]).toMatchObject({
+      nombre: 'Arica y Parinacota', comunas: expect.arrayContaining(['Arica']),
     });
-    expect(modelo.comunas).toHaveBeenCalledWith();
+    expect(res.body.regiones.at(-1)).toMatchObject({
+      nombre: 'Magallanes', comunas: expect.arrayContaining(['Antártica']),
+    });
+  });
+
+  test('conserva en la lista general las comunas guardadas que no están en el catálogo', async () => {
+    modelo.comunas.mockResolvedValue(['nunoa', 'Comuna  histórica']);
+    const res = await consulta('/api/establecimientos/filtros');
+    expect(res.status).toBe(200);
+    expect(res.body.comunas).toHaveLength(347);
+    expect(res.body.comunas).toEqual(expect.arrayContaining(['Ñuñoa', 'Comuna histórica']));
+    expect(res.body.regiones.find(({ nombre }) => nombre === 'Metropolitana').comunas).toHaveLength(52);
   });
 });
 

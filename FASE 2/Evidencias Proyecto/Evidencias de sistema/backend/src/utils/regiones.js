@@ -40,28 +40,16 @@ const ubicarComuna = (comuna) => (comuna ? DE_COMUNA.get(normalizar(comuna)) ?? 
 // Nombre oficial para mostrar una comuna guardada; si no está en la lista, como se guardó pero con los espacios unidos.
 const nombreOficial = (comuna) => (comuna ? ubicarComuna(comuna)?.comuna ?? unirEspacios(comuna) : null);
 
-// Agrupa las comunas que tienen resultados por región, con su nombre oficial y de norte a sur. Una comuna que no está
-// en la lista (mal escrita) no tiene región, pero sigue en la lista general para que se pueda filtrar por ella.
-function agruparPorRegion(guardadas) {
-  const porRegion = new Map();
-  const todas = new Set();
-  for (const guardada of guardadas) {
-    const ubicada = ubicarComuna(guardada);
-    if (!ubicada) {
-      todas.add(unirEspacios(guardada));
-      continue;
-    }
-    todas.add(ubicada.comuna);
-    if (!porRegion.has(ubicada.region)) porRegion.set(ubicada.region, new Set());
-    porRegion.get(ubicada.region).add(ubicada.comuna);
-  }
-  return {
-    regiones: NOMBRES.filter((nombre) => porRegion.has(nombre)).map((nombre) => ({ nombre, comunas: ordenar(porRegion.get(nombre)) })),
-    comunas: ordenar(todas),
-  };
+// El catálogo ofrece todas las comunas oficiales. La lista general conserva también las comunas
+// guardadas que no figuran en el catálogo para que sigan siendo seleccionables.
+function catalogoDeFiltros(guardadas) {
+  const porRegion = regiones.map(({ nombre, comunas }) => ({ nombre, comunas: ordenar(comunas) }));
+  const adicionales = guardadas.map(nombreOficial).filter(Boolean);
+  const todas = new Set([...porRegion.flatMap(({ comunas }) => comunas), ...adicionales]);
+  return { regiones: porRegion, comunas: ordenar(todas) };
 }
 
 module.exports = {
-  NOMBRES, comunasDeRegion, ubicarComuna, nombreOficial, agruparPorRegion, normalizar, unirEspacios, nombreCompletoRegion, formasDeComuna, formasDeRegion,
+  NOMBRES, comunasDeRegion, ubicarComuna, nombreOficial, catalogoDeFiltros, normalizar, unirEspacios, nombreCompletoRegion, formasDeComuna, formasDeRegion,
   ubicarRegion,
 };

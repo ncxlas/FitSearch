@@ -1,6 +1,6 @@
 // Directorio de profesionales: listado con búsqueda y filtros (FS-HU-03, FS-HU-05, FS-HU-22) y ficha individual.
 const modelo = require('../models/profesional.model');
-const { agruparPorRegion, nombreOficial, nombreCompletoRegion, ubicarComuna } = require('../utils/regiones');
+const { catalogoDeFiltros, nombreOficial, nombreCompletoRegion, ubicarComuna } = require('../utils/regiones');
 const resenaModel = require('../models/resena.model');
 const especialidadModel = require('../models/especialidad.model');
 const ErrorHttp = require('../utils/ErrorHttp');
@@ -170,11 +170,10 @@ async function ficha(id, usuario) {
   };
 }
 
-// Valores de los filtros del buscador: especialidades, regiones con sus comunas y todas las comunas, con su nombre
-// oficial (14-11-2026).
+// Especialidades disponibles y catálogo territorial completo para el directorio de profesionales.
 async function filtros() {
   const { especialidades, comunas } = await modelo.filtros();
-  return { especialidades, ...agruparPorRegion(comunas) };
+  return { especialidades, ...catalogoDeFiltros(comunas) };
 }
 
 // Ficha propia del profesional (FS-HU-04): null mientras no la complete.

@@ -90,9 +90,9 @@ function buscarPorId(id) {
   });
 }
 
-// Comunas con gimnasios activos, para el filtro.
-async function comunas() {
-  const filas = await prisma.establecimiento.findMany({
+// Comunas con gimnasios activos, para reconocer datos guardados y comprobar cobertura.
+async function comunas(db = prisma) {
+  const filas = await db.establecimiento.findMany({
     where: { activo: true, comuna: { not: null } },
     select: { comuna: true },
     distinct: ['comuna'],

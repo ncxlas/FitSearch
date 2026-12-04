@@ -1,6 +1,6 @@
 // Regiones y comunas de Chile (14-11-2026): lista de shared/regiones.json y agrupación de las comunas guardadas.
 const {
-  NOMBRES, comunasDeRegion, ubicarComuna, nombreOficial, agruparPorRegion, unirEspacios, nombreCompletoRegion, formasDeComuna, formasDeRegion, ubicarRegion,
+  NOMBRES, comunasDeRegion, ubicarComuna, nombreOficial, catalogoDeFiltros, unirEspacios, nombreCompletoRegion, formasDeComuna, formasDeRegion, ubicarRegion,
 } = require('../../src/utils/regiones');
 
 test('la lista tiene las 16 regiones de norte a sur y sus 346 comunas', () => {
@@ -24,15 +24,15 @@ test('ubica una comuna escrita sin tildes ni mayúsculas, y no inventa una que n
   expect(nombreOficial(null)).toBeNull();
 });
 
-test('agrupa por región con el nombre oficial, de norte a sur, y deja en la lista general una comuna mal escrita', () => {
-  expect(agruparPorRegion(['Providencia', 'san antonio', 'Ñuñoa', 'Temuco', 'Provdencia'])).toEqual({
-    regiones: [
-      { nombre: 'Valparaíso', comunas: ['San Antonio'] },
-      { nombre: 'Metropolitana', comunas: ['Ñuñoa', 'Providencia'] },
-      { nombre: 'La Araucanía', comunas: ['Temuco'] },
-    ],
-    comunas: ['Ñuñoa', 'Provdencia', 'Providencia', 'San Antonio', 'Temuco'],
-  });
+test('ofrece todas las comunas y conserva las formas históricas fuera del catálogo general', () => {
+  const catalogo = catalogoDeFiltros(['Providencia', 'san antonio', 'Ñuñoa', 'Temuco', 'Provdencia']);
+  expect(catalogo.regiones.map(({ nombre }) => nombre)).toEqual(NOMBRES);
+  expect(catalogo.regiones.flatMap(({ comunas }) => comunas)).toHaveLength(346);
+  expect(catalogo.regiones.find(({ nombre }) => nombre === 'Valparaíso').comunas)
+    .toEqual(expect.arrayContaining(['San Antonio', 'Cartagena', 'Santo Domingo']));
+  expect(catalogo.comunas).toHaveLength(347);
+  expect(catalogo.comunas).toEqual(expect.arrayContaining(['Ñuñoa', 'Provdencia', 'Providencia', 'San Antonio', 'Temuco']));
+  expect(catalogo.comunas).not.toContain('san antonio');
 });
 
 test('une los espacios repetidos de una comuna para guardarla, buscarla y mostrarla (15-11-2026)', () => {
@@ -41,10 +41,10 @@ test('une los espacios repetidos de una comuna para guardarla, buscarla y mostra
   expect(ubicarComuna('San  Antonio')).toEqual({ region: 'Valparaíso', comuna: 'San Antonio' });
   // Una comuna que no está en la lista también se muestra y se ofrece en el filtro con los espacios unidos, una vez.
   expect(nombreOficial('Ciudad  Gótica')).toBe('Ciudad Gótica');
-  expect(agruparPorRegion(['Ciudad  Gótica', 'Ciudad Gótica', 'San  Antonio'])).toEqual({
-    regiones: [{ nombre: 'Valparaíso', comunas: ['San Antonio'] }],
-    comunas: ['Ciudad Gótica', 'San Antonio'],
-  });
+  const { comunas } = catalogoDeFiltros(['Ciudad  Gótica', 'Ciudad Gótica', 'San  Antonio']);
+  expect(comunas).toHaveLength(347);
+  expect(comunas).toEqual(expect.arrayContaining(['Ciudad Gótica', 'San Antonio']));
+  expect(comunas).not.toContain('San  Antonio');
 });
 
 // Listado de regiones y comunas entregado por el PO el 15-11-2026.

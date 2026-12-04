@@ -33,6 +33,7 @@
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "db:seed:profesionales": "node prisma/seed-profesionales.js",
+    "db:seed:directorios": "node prisma/seed-directorios.js",
     "db:reset": "prisma migrate reset",
     "admin:promover": "node prisma/promover-administrador.js",
     "smtp:comprobar": "node scripts/comprobar-smtp.js",

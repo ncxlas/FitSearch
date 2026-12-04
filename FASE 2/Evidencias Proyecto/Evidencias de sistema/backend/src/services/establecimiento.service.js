@@ -1,7 +1,7 @@
 // Directorio de gimnasios (FS-HU-25; desde el 30-11-2026, SC-50, solo gimnasios y con su ficha completa): listado con
 // filtros por comuna, distancia y servicio, y la ficha con contacto, redes, horario, servicios, planes y fotos.
 const modelo = require('../models/establecimiento.model');
-const { agruparPorRegion, nombreOficial } = require('../utils/regiones');
+const { catalogoDeFiltros, nombreOficial } = require('../utils/regiones');
 const ErrorHttp = require('../utils/ErrorHttp');
 const { fotoUrlDe } = require('../utils/fotos');
 const { urlFoto } = require('./fotoGimnasio.service');
@@ -88,7 +88,7 @@ async function ficha(id, usuario = null) {
   };
 }
 
-// Regiones con sus comunas y todas las comunas con gimnasios, con su nombre oficial (14-11-2026).
-const filtros = async () => agruparPorRegion(await modelo.comunas());
+// Catálogo de regiones y comunas para el directorio de gimnasios.
+const filtros = async () => catalogoDeFiltros(await modelo.comunas());
 
 module.exports = { listar, mapa, ficha, filtros };
