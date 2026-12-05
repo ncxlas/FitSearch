@@ -149,6 +149,8 @@ Los scripts `test:mysql:*` (acceso, agua, agenda, asistente, comidas, compartir,
 
 Integración continua (SC-41): cada PR y cada push a `main` corren `.github/workflows/pruebas.yml` en GitHub Actions: lint y Jest del backend; lint, Vitest y build del frontend; y, en un MySQL 8.4 vacío, todas las migraciones, la comparación con `schema.prisma`, los roles y los scripts `test:mysql:*`. El trabajo «Pruebas completas» resume los tres.
 
+Al cierre del 05-12-2026: la ejecución del 03-12-2026 aprobó 976 pruebas de backend, 731 de frontend y 15 scripts contra MySQL real (Plan de Pruebas 1.0.5). La Planilla registra 310 CP (CP-001 a CP-310), todos aprobados; CP-025 se aprobó el 03-12-2026 por reporte manual del PO. El Registro de Defectos tiene 60 y ninguno abierto: 58 corregidos y 2 cerrados (57 y 58). El 56 se corrigió en el PR #112, que aplica `effect` 3.22.1 a Prisma con un `override` acotado a `@prisma/config`; el 05-12-2026, `npm audit --omit=dev` no informa vulnerabilidades en el backend ni en el frontend. QA estándar: 21 OK, 11 NA y 24 sin registrar, que requieren la revisión manual descrita en `Plan de Pruebas/QA_Revision_Manual_Pendiente.md`.
+
 Al corte del 24-11-2026 (CI sobre `main` con los PR #84 a #91): backend 695 y frontend 553 pruebas aprobadas (63 archivos), lint y build correctos y los 13 scripts MySQL reales aprobados; con la corrección del defecto 59 el backend pasa a 696. La Planilla registra 281 CP (CP-001 a CP-281): 280 aprobados y CP-025 pendiente. El Registro de Defectos tiene 59: 56 corregidos (el 59: un deadlock de MySQL en el primer uso simultáneo del cupo del asistente respondía 500), 2 cerrados (57 y 58) y 1 abierto (56: vulnerabilidad de `effect`, que llega por la CLI de Prisma 6.19; afecta las migraciones y la generación del cliente, no las rutas de la API, y se corrige cuando Prisma 6 publique la versión que la actualiza).
 
 Al corte del 16-11-2026: backend 628 y frontend 489 pruebas aprobadas; lint/build correctos; 223 comprobaciones MySQL reales aprobadas. Las 33 comprobaciones adicionales de validadores y formatos se registran en `Plan de Pruebas/QA_Comprobaciones_2026-11-16.json`. La Planilla conserva 248 CP, con 247 aprobados y Google real CP-025 pendiente (CP-024 aprobado por reporte del PO). QA estándar: 21 OK, 11 NA y 24 pendientes. Los avisos SMTP y la repetición final de Docker no se acreditaron en este entorno.
@@ -170,9 +172,9 @@ La evidencia de carga histórica registra 515 profesionales: búsqueda p95 máxi
 
 ## 9. Documentos relacionados y pendientes
 
-Referencias: DAS 1.41, Plan de Pruebas 1.0.4, Planilla de Casos, Registro de Defectos, manual Docker 1.1 y `Sprint 5/Cierre_Tecnico_Sprint5_2026-11-16.md`. Los valores de versión corresponden al corte indicado; revisar cambios posteriores antes de operar otra entrega.
+Referencias: DAS 1.44, Plan de Pruebas 1.0.6, Planilla de Casos, Registro de Defectos, manual Docker 1.1 y `Sprint 5/Cierre_Tecnico_Sprint5_2026-11-16.md`. Los valores de versión corresponden al corte indicado; revisar cambios posteriores antes de operar otra entrega.
 
-Faltan la revisión del manual por el equipo/PO, aceptación de historias y cambios, validación de horas y acuerdos de retrospectiva (criterios FS-HU-32 y tres aportes ya registrados), QA residual, revisión independiente y reemplazo manual en Drive. Este manual completa el contenido general que no cubría el documento de Docker; no atribuye ese trabajo a una persona por su asignación inicial en el backlog.
+Estado al 05-12-2026: el PO definió el formato de los manuales el 24-11-2026 y las versiones en Word se fusionaron en el PR #94; las 33 historias están aceptadas (las últimas, el 03-12-2026) y las solicitudes de cambio, aceptadas en la Matriz de Control de Cambio; las horas del Sprint 5 se aprobaron el 03-12-2026 (PR #113), la retrospectiva se cerró el 05-12-2026 con sus acuerdos y el PO aceptó la excepción a DoD-04 de los PR fusionados sin revisión de otro integrante. Queda la revisión manual de las 24 pruebas estándar de QA. Los archivos actualizados se reemplazan a mano en el Drive. Este manual completa el contenido general que no cubría el documento de Docker; no atribuye ese trabajo a una persona por su asignación inicial en el backlog.
 
 
 ## 10. Navegación, tema y perfil — revisión del 23-11-2026
@@ -231,4 +233,4 @@ Integradas en `main` con los PR #85 a #91. El detalle de rutas y reglas está en
 
 Las seis migraciones del 24-11-2026 (`20261124120000` a `20261124160000`) se aplican con `npm run db:migrate`. Después de actualizar una copia local, correr `npm run db:generate` (o `npx prisma generate`) en `backend`. Una base que ya tiene estas migraciones no debe usarse con una rama anterior que no las tenga: `prisma migrate reset` o `migrate dev` en esa rama borrarían los datos.
 
-Pendiente de estas mejoras: aceptación del PO de SC-40 a SC-46, revisión de otro integrante (DoD-04) y el defecto 56.
+Estado de estas mejoras al 05-12-2026: SC-40 a SC-46 aceptadas en la Matriz de Control de Cambio, excepción a DoD-04 aceptada por el PO al cierre del Sprint 5 y defecto 56 corregido en el PR #112.
