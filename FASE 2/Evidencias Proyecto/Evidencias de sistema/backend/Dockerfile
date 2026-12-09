@@ -5,7 +5,7 @@
 FROM node:22-bookworm-slim AS base
 # Prisma necesita OpenSSL para conectarse a MySQL.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends openssl ca-certificates \
+    && apt-get install -y --no-install-recommends openssl ca-certificates gosu \
     && rm -rf /var/lib/apt/lists/*
 
 FROM base AS dependencias
@@ -26,10 +26,10 @@ COPY backend/ ./
 # pueden llegar con permisos 777). Única carpeta con escritura: documentos de verificación (volumen).
 RUN find /app/shared /app/backend -path /app/backend/node_modules -prune -o -exec chmod u=rwX,go=rX {} + \
     && chmod 0755 docker/migrar.sh \
-    && mkdir -p storage/verificaciones \
+    && mkdir -p storage/verificaciones storage/documentos \
     && chown -R node:node storage
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=5 \
     CMD node -e "fetch('http://127.0.0.1:3000/api/salud').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
-CMD ["sh", "docker/migrar.sh"]
+CMD ["sh", "docker/iniciar.sh"]
